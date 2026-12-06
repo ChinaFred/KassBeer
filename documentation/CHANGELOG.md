@@ -6,6 +6,13 @@ données, outillage), ou les deux.
 
 ## 2026-12-06
 
+### v0.2.22 — technique
+
+ADR-008 note le risque accepté par l'utilisateur le 2026-12-06 : `brewing/lib/`, le reste
+d'`exchange/lib/` et les deux `pubspec.yaml` restent hors de la liste des fichiers sensibles d'une
+livraison. Les couvrir sortirait de « Livrer » tout ticket de calcul ou d'échange de recettes.
+Aucun code ne change.
+
 ### v0.2.21 — technique
 
 Livraison : la liste des fichiers sensibles reçoit une partie du code que les scripts du poste de
