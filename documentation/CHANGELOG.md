@@ -6,6 +6,13 @@ données, outillage), ou les deux.
 
 ## 2026-12-06
 
+### v0.2.23 — technique
+
+P38 de `CLAUDE.md` ne demande plus la mesure du budget des règles à la main (« méthode des
+`pad()` »). Le test « marge mesurée » de `rules-tests/`, livré en v0.2.20, fait cette mesure à
+chaque lancement : une règle ajoutée sur `brews/` y ajoute sa requête et son plancher. P38 et
+`exigences-techniques.md` disent maintenant la même chose. Aucun code ne change.
+
 ### v0.2.22 — technique
 
 ADR-008 note le risque accepté par l'utilisateur le 2026-12-06 : `brewing/lib/`, le reste
