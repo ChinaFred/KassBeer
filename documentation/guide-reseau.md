@@ -47,7 +47,7 @@ CLAUDE.md                       règles, chaîne de travail, tableaux à remplir
     │                           avertit si l'adresse git n'est pas noreply de GitHub
     │                           ou noreply@anthropic.com (ADR-002, P15)
     ├── setup-projet.sh         session cloud : installe Flutter 3.44.6 et les dépendances
-    │                           (app, brewing, rules-tests, functions)
+    │                           (app, brewing, exchange, rules-tests, functions, ingest)
     └── format-on-edit.mjs      formate le fichier écrit, selon formatters.json
 scripts/
 ├── changelog-recent.mjs        écrit app/assets/changelog_recent.json (écran « Nouveautés »)
@@ -445,6 +445,27 @@ Le 2026-11-22 et le 2026-11-23, toujours pour le ticket #104 et sur décision de
 P39, P43 et P44 décrivent « Relancer la file » (`mode: "resume_queue"`), qui efface l'arrêt de la
 file et le refus du jeton de la routine de développement, sans rien lancer ni compter.
 
+Le 2026-12-06, après une revue d'ensemble du dépôt et sur demande de l'utilisateur, `CLAUDE.md`
+perd ses phrases périmées. Aucune vérification n'est retirée ni ajoutée. « Structure » ne décrit plus
+l'état de la v0.1.0. « Commandes utiles » dit que la CI ne lance pas `ingest/`. `effacement-l1/`
+sort après le brassage à blanc (ADR-005, amendements de L2), et non « à la livraison suivante ».
+P25 et P42 perdent trois consignes déjà exécutées ; P19 perd une annonce de report, écrite dans
+ADR-005 (D1). P6, P23 et P25 perdent chacun une phrase écrite deux fois. P28 reprend sa place
+après P27. `DATA_SOURCES.md` entre dans la liste des documents de « Documentation à tenir à
+jour ».
+
+Le 2026-12-06 encore, avec les premières corrections de la revue (v0.2.20) : `ci.yml` reçoit le
+job « Ingestion — format, tests », `setup-projet.sh` installe `ingest/`, et « Commandes utiles »
+redit que la CI rejoue tous les contrôles. P43 nomme `ingest/**`, `exchange/bin/**` et
+`effacement-l1/**` parmi les fichiers sensibles d'une livraison : ces scripts tournent sur le poste
+de l'administrateur avec ses identifiants de production. Le prompt de développement (point 5 et
+L3) change avec la liste et se recolle sur claude.ai.
+
+Le même jour (v0.2.21), sur décision de l'utilisateur après la relecture de sécurité, P43 nomme
+aussi, dans le code que ces scripts chargent hors de leur dossier, `exchange/lib/ingestion.dart`,
+`exchange/lib/src/ingestion/**`, `rules-tests/test/beerjson_partial.mjs` et `schemas/**`. Le
+prompt de développement (point 5 et L3) se recolle une fois, avec les deux changements.
+
 Le réseau est copié dans chaque projet, puis il y évolue. Pour reprendre une amélioration
 faite dans agent-starter :
 
@@ -476,11 +497,12 @@ git diff HEAD starter/main -- .claude scripts   # voir les écarts, puis reprend
 ADR-001 retient une CI GitHub Actions, ajoutée avec le socle de l'application. Une session
 cloud n'a pas de SDK Android, et seule la CI compile l'APK.
 
-`.github/workflows/ci.yml` tourne sur chaque pull request et chaque push de branche. Quatre
-jobs, repris de Kass'Dalle sans les Functions ni le job « déjà testé en PR » : Version et
-outillage (`check-version.mjs`, `check-agents.mjs`, tests de `scripts/`), Flutter et
-`brewing/` (analyse, format, tests, build web), Règles (émulateur Firestore, Java 21),
-Android (compilation de l'APK, clé jetable, quand `app/pubspec.yaml`, `app/pubspec.lock` ou
+`.github/workflows/ci.yml` tourne sur chaque pull request et chaque push de branche. Six
+jobs : Version et outillage (`check-version.mjs`, `check-agents.mjs`, tests de `scripts/`),
+Flutter et `brewing/` (analyse, format, tests de l'application, de `brewing/` et d'`exchange/`,
+build web), Règles (émulateurs Firestore et Storage, Java 21), Functions (lint, build, tests,
+manifeste des fonctions), Ingestion (format et tests d'`ingest/` sous l'émulateur Firestore,
+depuis la v0.2.20), Android (compilation de l'APK, clé jetable, quand `app/pubspec.yaml`, `app/pubspec.lock` ou
 `app/android/` change). Aucun secret. Une branche qui n'a pas encore incrémenté sa version
 est rouge au job Version. Une PR dont la CI n'est pas verte ne se fusionne pas.
 
@@ -493,7 +515,8 @@ avec l'annonce « Déploiement non configuré ». Détail des jobs, variables, s
 commandes Google Cloud : `exigences-techniques.md`, « CI et déploiement ».
 
 Le dépôt est public (ADR-002) : les minutes des runners standard sont gratuites. Le ruleset
-de `main` exige les quatre contrôles avant la fusion. Une PR de fork ne lance la CI qu'après
+de `main` exige cinq contrôles avant la fusion (lu le 2026-12-06) ; le job Ingestion reste à y
+ajouter par l'utilisateur. Une PR de fork ne lance la CI qu'après
 approbation du propriétaire. Une branche avec une PR ouverte tourne deux fois par push
 (`push` et `pull_request`). Toute modification de
 `.github/workflows/` ou de `scripts/check-version.mjs` se signale à l'utilisateur avant la
@@ -501,9 +524,10 @@ fusion (P10). Sur une branche externe (PR d'un fork, ou commit d'un autre auteur
 propriétaire), un diff d'un fichier qu'un hook exécute se signale aussi : `.claude/**`,
 `CLAUDE.md`, `scripts/**`, `rules-tests/package.json`, `rules-tests/package-lock.json`,
 `rules-tests/prettier.config.*`, `functions/package.json`, `functions/package-lock.json`,
-`functions/prettier.config.*`. Il se lit par `git diff` depuis `main` avant d'ouvrir une
+`functions/prettier.config.*`, `ingest/package.json`, `ingest/package-lock.json`,
+`ingest/prettier.config.*`. Il se lit par `git diff` depuis `main` avant d'ouvrir une
 session Claude Code sur la branche. Sinon, `session-start.sh` lancerait `check-agents.mjs`
-et `setup-projet.sh`, et `format-on-edit.mjs` lancerait prettier dans `rules-tests/` ou `functions/`. Ces
+et `setup-projet.sh`, et `format-on-edit.mjs` lancerait prettier dans `rules-tests/`, `functions/` ou `ingest/`. Ces
 scripts tournent sur le poste. Le `npm ci` de `setup-projet.sh` ne tourne que dans une
 session cloud, sauf si la branche a modifié ce script. `securite` vérifie aussi les workflows (P14) : aucun secret
 lisible sur `pull_request`, aucun `pull_request_target`, accès Google Cloud par Workload
@@ -576,8 +600,8 @@ créé et mis à jour par un membre après un import, liste blanche, `key` norma
 SHA-256 donne l'identifiant, compte + 1, aucune suppression ; tests des cinq profils), P20 (`relecteur-regles` : aucun fichier ni texte libre d'une source dans le dépôt ou
 en base, licence CC BY-SA 4.0 portée dans `provenance[]`) et P22 (`relecteur-regles` : aucun
 écouteur ni lecture entière sur `beer_*` ou `public_recipes`). `.claude/formatters.json` lance
-prettier sur `ingest/`. `setup-projet.sh` et la CI ne lancent pas encore `ingest/` (ADR-005,
-D2) : ses tests tournent en local. P19 ne couvre pas encore `style_stats` (reporté, D1).
+prettier sur `ingest/`. Depuis la v0.2.20, `setup-projet.sh` installe `ingest/` et la CI lance
+ses tests (job « Ingestion — format, tests »). P19 ne couvre pas encore `style_stats` (reporté, D1).
 
 Les commandes de lancement de `CLAUDE.md` (« Commandes utiles ») passent
 `--dart-define-from-file=firebase.env.json` : la configuration Firebase du client vit dans

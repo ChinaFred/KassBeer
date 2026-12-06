@@ -230,6 +230,136 @@ void main() {
       expect(r.refusOperations.single.raison, RaisonRefusOperation.listePleine);
     });
 
+    group('houblon à cru avec un jour d\'ajout (timing.time)', () {
+      // Citra ajouté à J+5 (7 200 min), 3 jours de contact (4 320 min).
+      final recipe =
+          (lireRecettePartielle({
+                    ..._base,
+                    'ingredients': {
+                      ..._map(_base['ingredients']),
+                      'hop_additions': [
+                        {
+                          'name': 'Citra',
+                          'form': 'pellet',
+                          'alpha_acid': {'value': 12, 'unit': '%'},
+                          'amount': {'value': 30, 'unit': 'g'},
+                          'timing': {
+                            'use': 'add_to_fermentation',
+                            'time': {'value': 7200, 'unit': 'min'},
+                            'duration': {'value': 4320, 'unit': 'min'},
+                          },
+                        },
+                      ],
+                    },
+                  })
+                  as RecetteLue)
+              .recipe;
+
+      Map<String, Object?> houblonApres(Map<String, Object?> champs) {
+        final r =
+            appliquerProposition(recipe, const [], [
+                  OperationProposee('update_hop', {
+                    'index': 0,
+                    'name': 'Citra',
+                    'form': 'pellet',
+                    ...champs,
+                  }),
+                ], bibliotheque: _bibliotheque)
+                as PropositionAppliquee;
+        expect(r.refusOperations, isEmpty);
+        return _map(
+          (_map(r.recipe['ingredients'])['hop_additions']! as List).single,
+        );
+      }
+
+      test('la recette de départ porte le jour d\'ajout', () {
+        final ligne = _map(
+          (_map(recipe['ingredients'])['hop_additions']! as List).single,
+        );
+        expect(_map(ligne['timing'])['time'], {'value': 7200, 'unit': 'min'});
+      });
+
+      test('masse changée, toujours à cru : jour d\'ajout gardé', () {
+        final ligne = houblonApres({
+          'amount_g': 40,
+          'use': 'dry_hop',
+          'days': 3,
+        });
+        expect(ligne['amount'], {'value': 40.0, 'unit': 'g'});
+        expect(ligne['timing'], {
+          'use': 'add_to_fermentation',
+          'time': {'value': 7200, 'unit': 'min'},
+          'duration': {'value': 4320, 'unit': 'min'},
+        });
+      });
+
+      test('durée de contact changée : jour d\'ajout gardé', () {
+        final ligne = houblonApres({
+          'amount_g': 30,
+          'use': 'dry_hop',
+          'days': 5,
+        });
+        expect(ligne['timing'], {
+          'use': 'add_to_fermentation',
+          'time': {'value': 7200, 'unit': 'min'},
+          'duration': {'value': 7200, 'unit': 'min'},
+        });
+      });
+
+      test('passage en ébullition : jour d\'ajout retiré', () {
+        final ligne = houblonApres({
+          'amount_g': 30,
+          'use': 'boil',
+          'time_min': 10,
+        });
+        expect(ligne['timing'], {
+          'use': 'add_to_boil',
+          'time': {'value': 10, 'unit': 'min'},
+        });
+      });
+
+      test('passage en whirlpool : jour d\'ajout retiré', () {
+        final ligne = houblonApres({
+          'amount_g': 30,
+          'use': 'whirlpool',
+          'time_min': 15,
+        });
+        expect(ligne['timing'], {
+          'use': 'add_to_boil',
+          'time': {'value': 0, 'unit': 'min'},
+          'duration': {'value': 15, 'unit': 'min'},
+        });
+      });
+
+      test('houblon d\'ébullition passé à cru : aucun jour d\'ajout', () {
+        final r =
+            appliquerProposition(_base, const [], [
+                  const OperationProposee('update_hop', {
+                    'index': 0,
+                    'name': 'Citra',
+                    'form': 'pellet',
+                    'amount_g': 20,
+                    'use': 'dry_hop',
+                    'days': 3,
+                  }),
+                ], bibliotheque: _bibliotheque)
+                as PropositionAppliquee;
+        final ligne = _map(
+          (_map(r.recipe['ingredients'])['hop_additions']! as List).single,
+        );
+        expect(ligne['timing'], {
+          'use': 'add_to_fermentation',
+          'duration': {'value': 4320, 'unit': 'min'},
+        });
+      });
+
+      test('la recette d\'origine n\'est pas modifiée', () {
+        final avant = jsonEncode(recipe);
+        houblonApres({'amount_g': 40, 'use': 'dry_hop', 'days': 3});
+        expect(jsonEncode(recipe), avant);
+      });
+    });
+
     test('sans index de la Bibliothèque : valeur du modèle marquée', () {
       final r =
           appliquerProposition(_base, const [], [

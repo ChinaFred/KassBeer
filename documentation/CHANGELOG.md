@@ -4,6 +4,66 @@ Une entrée par version, la plus récente en tête, sous la date du jour. Titre
 `### vX.Y.Z — fonctionnel` (ce que voit l'utilisateur) ou `— technique` (architecture,
 données, outillage), ou les deux.
 
+## 2026-12-06
+
+### v0.2.22 — technique
+
+ADR-008 note le risque accepté par l'utilisateur le 2026-12-06 : `brewing/lib/`, le reste
+d'`exchange/lib/` et les deux `pubspec.yaml` restent hors de la liste des fichiers sensibles d'une
+livraison. Les couvrir sortirait de « Livrer » tout ticket de calcul ou d'échange de recettes.
+Aucun code ne change.
+
+### v0.2.21 — technique
+
+Livraison : la liste des fichiers sensibles reçoit une partie du code que les scripts du poste de
+l'administrateur chargent hors de leur dossier : `exchange/lib/ingestion.dart`,
+`exchange/lib/src/ingestion/**`, `rules-tests/test/beerjson_partial.mjs` et `schemas/**`
+(38 motifs). `ingest/lib/validation.mjs` importe la dérivation du schéma partiel : une PR de
+routine qui la modifiait passait « Livrer » sans relecture, puis s'exécutait avec les identifiants
+de production à l'écriture suivante. Un ticket qui touche l'ingestion se fusionne maintenant à la
+main. Décision de l'utilisateur du 2026-12-06 (ADR-008, P43). ADR-008 liste ce qui reste hors liste
+(`brewing/lib/`, le reste d'`exchange/lib/`). Le prompt de la routine de
+développement change (point 5 et L3) : il est à recoller sur claude.ai.
+
+### v0.2.20 — fonctionnel
+
+Résumé : L'assistant garde le jour d'ajout d'un houblon à cru quand il change sa quantité.
+
+Dans l'éditeur de recette, une proposition de l'assistant qui modifiait un houblon à cru
+effaçait son jour d'ajout. Le jour est maintenant gardé tant que le houblon reste à cru. Il
+est retiré si la proposition déplace le houblon vers l'ébullition ou le whirlpool.
+
+### v0.2.20 — technique
+
+Premières corrections de la revue d'ensemble.
+
+- Tickets : `applyIssue` ignore pour le statut un état d'Issue plus ancien que
+  `github_updated_at` stocké. Un événement du webhook arrivé en retard ou rejoué ne fait plus
+  repasser un ticket refusé, clos ou livré à un statut ouvert. Les commentaires restent relevés.
+  Une date stockée plus de 5 minutes après l'heure du serveur se lit comme illisible.
+- Livraison : `ingest/**`, `exchange/bin/**` et `effacement-l1/**` entrent dans les fichiers
+  sensibles (`SENSITIVE_DELIVERY_PATTERNS`, bloc L3, ADR-008, P43). Ces scripts tournent sur le
+  poste de l'administrateur avec ses identifiants de production. Le prompt de la routine de
+  développement change (point 5 et L3) : il est à recoller sur claude.ai.
+- Règles : `brewed_at` posé ne peut plus redevenir nul ni absent. Avant, ce retour à nul
+  permettait de changer le déroulé d'un brassin commencé. Changer la date reste permis.
+- Règles : un test mesure la marge de 11 requêtes dans le budget de 1 000 expressions et échoue
+  sous un plancher. La création du plus grand brassin garde 6 expressions.
+- `exchange/` : `update_hop` garde `timing.time` d'un houblon qui reste à cru.
+- CI : job « Ingestion — format, tests » (`ingest/`, émulateur Firestore, aucun secret), à
+  ajouter aux contrôles exigés par le ruleset de `main`. `setup-projet.sh` installe `ingest/`.
+
+### v0.2.19 — technique
+
+`CLAUDE.md` corrigé après une revue d'ensemble du dépôt. Aucune vérification n'est retirée ni
+ajoutée.
+Retirés : la phrase de « Structure » sur l'état de la v0.1.0, trois consignes déjà exécutées
+(P25, P42), une annonce de report écrite dans ADR-005 (P19) et trois phrases écrites deux fois
+(P6, P23, P25). Corrigés : la CI ne lance pas
+`ingest/`, dont les contrôles se lancent sur le poste ; `effacement-l1/` sort du dépôt après le
+brassage à blanc (ADR-005, amendements de L2). P28 reprend sa place après P27, et
+`DATA_SOURCES.md` entre dans la liste des documents de « Documentation à tenir à jour ». `guide-reseau.md` décrit le changement.
+
 ## 2026-11-23
 
 ### v0.2.18 — fonctionnel

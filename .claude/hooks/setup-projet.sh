@@ -29,6 +29,7 @@ flutter config --no-analytics >/dev/null
 [ -f "$ROOT/exchange/pubspec.yaml" ] && (cd "$ROOT/exchange" && dart pub get)
 [ -f "$ROOT/rules-tests/package-lock.json" ] && (cd "$ROOT/rules-tests" && npm ci --no-audit --no-fund)
 [ -f "$ROOT/functions/package-lock.json" ] && (cd "$ROOT/functions" && npm ci --no-audit --no-fund)
+[ -f "$ROOT/ingest/package-lock.json" ] && (cd "$ROOT/ingest" && npm ci --no-audit --no-fund)
 
 if ! java -version 2>&1 | grep -Eq 'version "(2[1-9]|[3-9][0-9])'; then
   echo "setup-projet : Java 21 absent ; npm test de rules-tests échouera."
