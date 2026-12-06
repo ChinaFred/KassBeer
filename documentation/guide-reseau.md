@@ -466,6 +466,11 @@ aussi, dans le code que ces scripts chargent hors de leur dossier, `exchange/lib
 `exchange/lib/src/ingestion/**`, `rules-tests/test/beerjson_partial.mjs` et `schemas/**`. Le
 prompt de développement (point 5 et L3) se recolle une fois, avec les deux changements.
 
+Le même jour encore (v0.2.23), sur décision de l'utilisateur, P38 ne demande plus la mesure à la
+main par la méthode des `pad()`. Le budget d'une règle ajoutée sur `brews/` se mesure par le test
+« marge mesurée » de `rules-tests/` (`recipe_format.test.mjs`, `budget.mjs`) : la règle y ajoute
+sa requête et son plancher. Les mesures anciennes notées dans `firestore.rules` restent.
+
 Le réseau est copié dans chaque projet, puis il y évolue. Pour reprendre une amélioration
 faite dans agent-starter :
 
