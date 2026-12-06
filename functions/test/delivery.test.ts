@@ -276,6 +276,16 @@ describe("livraison : fichiers sensibles (P43)", () => {
       "functions/package-lock.json",
       "functions/prettier.config.mjs",
       "ingest/prettier.config.js",
+      "ingest/package.json",
+      "ingest/package-lock.json",
+      "ingest/ecrire.mjs",
+      "ingest/lib/ecriture.mjs",
+      "ingest/lib/redaction/client.mjs",
+      "INGEST/test/ecrire.test.mjs",
+      "exchange/bin/preparer_referentiels.dart",
+      "exchange/bin/lister_ingredients_recettes.dart",
+      "effacement-l1/effacer.mjs",
+      "effacement-l1/package.json",
       "app/android/build.gradle",
       "app/android/app/build.gradle.kts",
       "app/android/settings.gradle.kts",
@@ -316,6 +326,12 @@ describe("livraison : fichiers sensibles (P43)", () => {
       "app/lib/hooks.dart",
       "test-fixtures/autre.json",
       "app/android/gradlew.kts",
+      "exchange/lib/ingestion.dart",
+      "exchange/test/ingestion_test.dart",
+      "exchange/binaire.dart",
+      "app/ingest/x.mjs",
+      "ingest.md",
+      "documentation/effacement-l1/x.md",
     ]) {
       assert.equal(isSensitiveDeliveryPath(path), false, path);
     }
@@ -330,6 +346,16 @@ describe("livraison : fichiers sensibles (P43)", () => {
   it("liste écrite une fois : 34 motifs, sans doublon", () => {
     assert.equal(new Set(SENSITIVE_DELIVERY_PATTERNS).size, SENSITIVE_DELIVERY_PATTERNS.length);
     assert.equal(SENSITIVE_DELIVERY_PATTERNS.length, 34);
+  });
+
+  it("scripts du poste de l'admin : dossiers entiers, sans motif redondant", () => {
+    for (const dir of ["ingest/**", "exchange/bin/**", "effacement-l1/**"]) {
+      assert.ok(SENSITIVE_DELIVERY_PATTERNS.includes(dir), dir);
+    }
+    assert.deepEqual(
+      SENSITIVE_DELIVERY_PATTERNS.filter((p) => p.startsWith("ingest/")),
+      ["ingest/**"],
+    );
   });
 });
 
@@ -603,6 +629,9 @@ describe("livraison : refus avant tout décompte (P43)", () => {
       "functions/src/config.ts",
       "functions/src/tickets/delivery.ts",
       "test-fixtures/member_access.json",
+      "ingest/lib/ecriture.mjs",
+      "exchange/bin/preparer_referentiels.dart",
+      "effacement-l1/effacer.mjs",
     ].map((filename): [string, Scene, string] => [
       filename,
       { files: [{ filename: "app/lib/main.dart" }, { filename }] },

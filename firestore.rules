@@ -275,7 +275,8 @@ service cloud.firestore {
         // refusés (size() en erreur). Mesure du budget avec cette règle (pad10() = dix
         // pad(), plus grande recette et 100 marques de 200 caractères) : création de la
         // recette 6 pad10() (7 refusés) ; création du brassin qui la copie 0 pad10(), un
-        // pad() passe et deux sont refusés, soit une marge nulle.
+        // pad() passe et deux sont refusés, soit une marge nulle. Mesure automatique du
+        // 2026-12-06 (voir brews/) : 247 expressions pour la recette, 6 pour le brassin.
         && d.get('ai_proposed', []).size() <= 100;
     }
 
@@ -449,8 +450,14 @@ service cloud.firestore {
         && (!changed.hasAny(['status'])
             || d.status in ['planned', 'brewing', 'fermenting', 'conditioning', 'done',
                             'abandoned'])
+        // Une date de brassage posée ne redevient ni nulle ni absente : sinon trois
+        // écritures (brewed_at à null, process changé, brewed_at reposé) contournent le
+        // figeage du déroulé ci-dessous. Elle se change d'une date à une autre :
+        // Admin › Import la réécrit quand la fiche donne une autre date.
         && (!changed.hasAny(['planned_for', 'brewed_at'])
-            || (optTimestamp(d, 'planned_for') && optTimestamp(d, 'brewed_at')))
+            || (optTimestamp(d, 'planned_for') && optTimestamp(d, 'brewed_at')
+                && (resource.data.get('brewed_at', null) == null
+                    || d.get('brewed_at', null) != null)))
         && (!changed.hasAny(['adjustments'])
             || d.get('adjustments', null) == null || isAdjustments(d.adjustments))
         // Après le brassage : embouteillage et mesures retenues, tous facultatifs.
@@ -553,6 +560,22 @@ service cloud.firestore {
     // 185 pad(). Un lot de 60 step_skipped, plus le début d'étape suivant, passe
     // (rules-tests/test/processes.test.mjs).
     //
+    // Mesure automatique du 2026-12-06 (rules-tests/test/budget.mjs, test « marge
+    // mesurée » de recipe_format.test.mjs) : une copie de ce fichier, où N expressions
+    // sans effet précèdent la condition de la règle, est chargée dans l'émulateur, et le
+    // test cherche le plus grand N accepté. Ce fichier n'est plus modifié pour mesurer.
+    // Une règle « if true » accepte 999 expressions ajoutées ; une marge de 0, 1 ou 2 se
+    // lit 0. Marges en expressions, planchers du test : création de la plus grande
+    // recette 247, sa réécriture 234 ; création du brassin qui la copie 6 (les mesures
+    // précédentes notaient « marge nulle ») ; écriture du plus grand déroulé 595 ;
+    // départ d'un brassin prévu (statut, brewed_at) 661 ; brassin du 22 novembre avec
+    // 11 ajustements, statut 716, date de brassage changée 665, embouteillage 566 ;
+    // écriture des 11 ajustements 278 ; événements 631 (création) et 593 (correction).
+    // Le contrôle « brewed_at posé ne redevient ni nul ni absent » (isBrewUpdate) coûte
+    // 10 expressions au départ (671 avant) et 17 à un changement de date (682 avant),
+    // rien quand ni planned_for ni brewed_at ne change. Une règle ajoutée qui fait
+    // passer une marge sous son plancher fait échouer le test.
+    //
     // Événements (heures estimées de la v0.1.69, densité et instrument de la v0.1.72) :
     // mesure de la v0.1.72, notée avant isEventShape (match /events ci-dessous), qui
     // remplace celle de la v0.1.69 (16 pad10() avant densityOk). Le lot de 60
@@ -589,7 +612,8 @@ service cloud.firestore {
       // changée et estimation retirée, note de 2 000 caractères, 14 passent, 15 sont
       // refusés ; lot de 10 événements du plus grand brassin importé
       // (import_fiches.test.mjs), 15 passent, 16 sont refusés. Marge la plus faible :
-      // 14 pad10(), environ 560 expressions.
+      // 14 pad10(), environ 560 expressions. Mesure automatique du 2026-12-06 (voir
+      // brews/) : 631 expressions pour cette création, 593 pour cette correction.
 
       // Forme selon kind. Début, fin ou saut d'étape : step_key obligatoire, sans
       // mesure. Mesure : type connu et valeur numérique finie et bornée, step_key nul

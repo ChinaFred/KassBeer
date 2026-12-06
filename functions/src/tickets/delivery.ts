@@ -13,7 +13,8 @@
  *   relevé) : le client ne lit que `retry_after`, sans règle recopiée (P46) ;
  * - `relaunch_ready` (CI terminée en échec) ouvre « Relancer le développement » (P47) ;
  * - fichiers sensibles : liste d'ADR-008 « Livraison », plus les ajouts des décisions de
- *   l'utilisateur du 2026-11-14, écrite une seule fois ici
+ *   l'utilisateur du 2026-11-14 et les scripts du poste de l'admin (`ingest/**`,
+ *   `exchange/bin/**`, `effacement-l1/**`), écrite une seule fois ici
  *   (`SENSITIVE_DELIVERY_PATTERNS`) et comparée au bloc L3 du prompt par
  *   `functions/test/prompts.test.ts`.
  *
@@ -281,8 +282,11 @@ export function deliveryState(args: {
  * exécute son code de construction dans le job `build` de `deploy.yml`, qui détient les
  * secrets de signature), `gradlew` et `gradlew.bat` (lancés par `flutter build apk`), les
  * build hooks Dart (`hook/`), tout dossier `.claude/`, et les fichiers qui portent le contrôle
- * des livraisons (`auth.ts`, `config.ts`, `delivery.ts`, `member_access.json`). Motifs depuis
- * la racine :
+ * des livraisons (`auth.ts`, `config.ts`, `delivery.ts`, `member_access.json`). Les scripts que
+ * l'administrateur lance sur son poste avec ses identifiants Google et `ANTHROPIC_API_KEY`
+ * (`ingest/`, `exchange/bin/`, `effacement-l1/`) y sont en entier : la CI lance leurs
+ * tests, jamais les scripts eux-mêmes, et `ingest/**` couvre `ingest/package.json`, `ingest/package-lock.json` et
+ * `ingest/prettier.config.*`. Motifs depuis la racine :
  * un motif qui commence par deux étoiles et une barre vaut pour un nom de fichier à toute
  * profondeur, un motif qui finit par une barre et deux étoiles pour tout un dossier, une étoile
  * seule pour un segment. Casse ignorée. Seule copie côté serveur ; le bloc L3 du prompt de
@@ -305,9 +309,9 @@ export const SENSITIVE_DELIVERY_PATTERNS: readonly string[] = [
   "functions/package.json",
   "functions/package-lock.json",
   "functions/prettier.config.*",
-  "ingest/package.json",
-  "ingest/package-lock.json",
-  "ingest/prettier.config.*",
+  "ingest/**",
+  "exchange/bin/**",
+  "effacement-l1/**",
   "app/android/**/*.gradle",
   "app/android/**/*.gradle.kts",
   "app/android/gradle.properties",

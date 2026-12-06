@@ -7,7 +7,8 @@
 // les éléments des listes (schéma partiel et lecture Dart).
 
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
+import { calibrate, margin, restoreRules } from "./budget.mjs";
 import {
   beerRecipe,
   brew,
@@ -410,6 +411,9 @@ describe("brews — copie figée au format BeerJSON partiel", () => {
 // (7 refusés) ; création du brassin qui la copie 0 `pad10()`, un `pad()` passe et deux sont
 // refusés : marge nulle. `optList` et `optArray` sur `ai_proposed` faisaient refuser cette
 // création.
+//
+// Depuis le 2026-12-06, la marge se mesure par le test « marge mesurée » ci-dessous
+// (budget.mjs), en expressions, sans modifier firestore.rules : création du brassin 6.
 describe("recipes et brews — budget des règles", () => {
   const g = (value) => ({ value, unit: "g" });
   const largest = (owner) =>
@@ -847,6 +851,236 @@ describe("recipes et brews — budget des règles", () => {
       );
     });
   }
+
+  // Mesure automatique de la marge (budget.mjs) : pour chaque requête, le plus grand
+  // nombre d'expressions sans effet ajoutées en tête de la règle sans refus. Le plancher
+  // est la marge mesurée quand le test a été écrit ou relevé : une règle qui coûte plus
+  // cher fait échouer le test, qui donne la marge restante. Un plancher ne se baisse
+  // qu'avec la raison écrite dans firestore.rules (brews/, « Budget »). 1 et 2 ne sont
+  // pas mesurables : une marge de 0, 1 ou 2 se lit 0.
+  describe("marge mesurée", () => {
+    after(() => restoreRules(state.env));
+
+    const RECIPES = "match /recipes/{recipeId} {";
+    const BREWS = "match /brews/{brewId} {";
+    const EVENTS = "match /events/{eventId} {";
+    const owner = () => db(state.env, "owner");
+    const stamp = { owner_name: nameOf("owner"), updated_at: serverTimestamp() };
+    let unique = 0;
+
+    // Brassin prévu qui copie la plus grande recette, champs de création à leur
+    // longueur maximale, équipement complet.
+    const plannedLargest = (extra = {}) =>
+      brew(uidOf("owner"), {
+        owner_name: nameOf("owner"),
+        planned_for: at("2026-11-22T08:00:00Z"),
+        notes: "n".repeat(10000),
+        imported_from: "f".repeat(200),
+        recipe_snapshot: largest("brewer-a"),
+        equipment_snapshot: brew22().equipment_snapshot,
+        ...extra,
+      });
+    // Brassin du 22 novembre : plus grande recette, plus grand déroulé, 11 ajustements.
+    const seedLargest22 = () =>
+      seed22({
+        adjustments: adjustments11,
+        recipe_snapshot: largest("brewer-a"),
+        process: largestProcess(),
+      });
+    const update22 = (fields) => async () => {
+      await seedLargest22();
+      return owner()
+        .doc("brews/b-22")
+        .update({ ...fields, ...stamp });
+    };
+
+    it("étalonnage : une expression ajoutée coûte une expression", async (t) => {
+      const { limit, steps } = await calibrate(state.env);
+      t.diagnostic(`budget — règle « if true » : ${limit} expressions ajoutées au plus`);
+      // Limite de 1 000 expressions, dont une pour « true ».
+      assert.equal(limit, 999);
+      for (const [k, rest] of Object.entries(steps)) {
+        assert.equal(rest, limit - Number(k), `forme de ${k} expressions`);
+      }
+    });
+
+    // [requête, bloc, opération, plancher, requête rejouée à chaque essai].
+    for (const [label, match, operation, floor, attempt] of [
+      [
+        "création de la plus grande recette",
+        RECIPES,
+        "create",
+        247,
+        async () =>
+          owner()
+            .doc(`recipes/marge-${unique++}`)
+            .set(fresh({ ...largest(uidOf("owner")), owner_name: nameOf("owner") })),
+      ],
+      [
+        "réécriture complète de la plus grande recette",
+        RECIPES,
+        "update",
+        234,
+        async () => {
+          await seed(state.env, { "recipes/marge": largest(uidOf("owner")) });
+          return owner()
+            .doc("recipes/marge")
+            .set({
+              ...largest(uidOf("owner")),
+              ...stamp,
+              recipe: { ...largest(uidOf("owner")).recipe, name: "Renommée" },
+            });
+        },
+      ],
+      [
+        "création du brassin qui copie la plus grande recette, tous champs de création",
+        BREWS,
+        "create",
+        6,
+        async () =>
+          owner()
+            .doc(`brews/marge-${unique++}`)
+            .set(
+              fresh(
+                plannedLargest({
+                  equipment_snapshot: equipment("brewer-a", {
+                    owner_name: "Brasseur A",
+                    mash_tun_volume_l: 40,
+                    kettle_volume_l: 40,
+                    mash_tun_dead_space_l: 1,
+                    kettle_dead_space_l: 1,
+                    trub_loss_l: 1,
+                    fermenter_loss_l: 1,
+                    grain_absorption_l_per_kg: 0.8,
+                    notes: "n".repeat(10000),
+                  }),
+                }),
+              ),
+            ),
+      ],
+      [
+        "brassin prévu, plus grande recette : écriture du plus grand déroulé",
+        BREWS,
+        "update",
+        595,
+        async () => {
+          await seed(state.env, { "brews/marge": plannedLargest() });
+          return owner()
+            .doc("brews/marge")
+            .update({ process: largestProcess(), ...stamp });
+        },
+      ],
+      [
+        "brassin prévu, plus grande recette, plus grand déroulé : départ (statut, brewed_at)",
+        BREWS,
+        "update",
+        661,
+        async () => {
+          await seed(state.env, { "brews/marge": plannedLargest({ process: largestProcess() }) });
+          return owner()
+            .doc("brews/marge")
+            .update({ status: "brewing", brewed_at: at("2026-11-22T08:30:00Z"), ...stamp });
+        },
+      ],
+      [
+        "brassin du 22 novembre, plus grande recette, plus grand déroulé, 11 ajustements : statut",
+        BREWS,
+        "update",
+        716,
+        update22({ status: "conditioning" }),
+      ],
+      [
+        "même brassin : date de brassage changée",
+        BREWS,
+        "update",
+        665,
+        update22({ brewed_at: at("2026-11-21T08:30:00Z") }),
+      ],
+      [
+        "même brassin : embouteillage et statut",
+        BREWS,
+        "update",
+        566,
+        update22({
+          bottled_at: at("2026-12-07T10:00:00Z"),
+          bottles_count: 50,
+          packaged_volume_l: 18,
+          priming_sugar_g: 110,
+          priming_sugar_name: "Dextrose",
+          status: "conditioning",
+        }),
+      ],
+      [
+        "brassin du 22 novembre sans ajustements : écriture des 11 ajustements",
+        BREWS,
+        "update",
+        278,
+        async () => {
+          await seed22();
+          return owner()
+            .doc("brews/b-22")
+            .update({ adjustments: adjustments11, ...stamp });
+        },
+      ],
+      [
+        "événement : densité au réfractomètre en fermentation, note de 2 000 caractères",
+        EVENTS,
+        "create",
+        631,
+        async () => {
+          await seed22({ adjustments: adjustments11 });
+          return owner()
+            .doc(`brews/b-22/events/marge-${unique++}`)
+            .set({
+              ...event(uidOf("owner"), {
+                ...REFRACTO,
+                step_key: null,
+                phase: "fermentation",
+                note: "n".repeat(2000),
+              }),
+              created_at: serverTimestamp(),
+            });
+        },
+      ],
+      [
+        "événement : flottant à heure estimée corrigé en réfractomètre, heure changée",
+        EVENTS,
+        "update",
+        593,
+        async () => {
+          await seed22({ adjustments: adjustments11 });
+          await seed(state.env, {
+            "brews/b-22/events/marge": event(uidOf("owner"), {
+              measure_type: "gravity",
+              value: 1.05,
+              gravity_instrument: "hydrometer_20c",
+              sample_temperature: 68,
+              correct: true,
+              time_estimated: true,
+            }),
+          });
+          return owner()
+            .doc("brews/b-22/events/marge")
+            .update({
+              ...REFRACTO,
+              sample_temperature: deleteField(),
+              time_estimated: deleteField(),
+              measured_at: at("2026-11-22T10:15:00Z"),
+              note: "n".repeat(2000),
+            });
+        },
+      ],
+    ]) {
+      it(`${label} : marge d'au moins ${floor} expressions`, async (t) => {
+        const measured = await margin(state.env, { match, operation }, attempt);
+        t.diagnostic(`budget — ${label} : marge ${measured} (plancher ${floor})`);
+        assert.ok(
+          measured >= floor,
+          `Marge de ${measured} expressions, sous le plancher de ${floor} : ${label}`,
+        );
+      });
+    }
+  });
 });
 
 describe("brews — copie figée immuable", () => {

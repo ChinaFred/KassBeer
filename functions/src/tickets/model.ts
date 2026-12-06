@@ -223,6 +223,31 @@ export function isStaleIssueSnapshot(
   return !Number.isNaN(ms) && ms <= answerResetAtMs;
 }
 
+/** Écart d'horloge toléré entre GitHub et le serveur pour une date d'Issue stockée. */
+const ISSUE_DATE_TOLERANCE_MS = 5 * 60 * 1000;
+
+/**
+ * Vrai si l'état d'Issue lu (`issueUpdatedAt`) est strictement antérieur au dernier état
+ * appliqué au ticket (`github_updated_at` stocké) : un événement du webhook rejoué ou livré en
+ * retard, ou une liste lue avant une écriture plus récente, ne change plus le statut. Un état
+ * de même date s'applique : GitHub date à la seconde. Sans date lisible de part ou d'autre :
+ * `false`. Une date stockée au-delà de `nowMs` plus `ISSUE_DATE_TOLERANCE_MS` se lit comme
+ * illisible : une date future ne fige pas le statut, et l'état lu la remplace. Pure à `nowMs`
+ * donné.
+ */
+export function isOlderIssueSnapshot(
+  issueUpdatedAt: string | null | undefined,
+  storedUpdatedAt: unknown,
+  nowMs: number = Date.now(),
+): boolean {
+  if (typeof issueUpdatedAt !== "string" || typeof storedUpdatedAt !== "string") return false;
+  const ms = Date.parse(issueUpdatedAt);
+  const storedMs = Date.parse(storedUpdatedAt);
+  if (Number.isNaN(ms) || Number.isNaN(storedMs)) return false;
+  if (storedMs > nowMs + ISSUE_DATE_TOLERANCE_MS) return false;
+  return ms < storedMs;
+}
+
 /**
  * Le statut à retenir. Un statut ne recule pas ; une Issue fermée donne son statut de
  * fin ; une Issue rouverte reprend le statut de ses étiquettes.

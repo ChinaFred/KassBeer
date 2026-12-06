@@ -6,6 +6,34 @@ données, outillage), ou les deux.
 
 ## 2026-12-06
 
+### v0.2.20 — fonctionnel
+
+Résumé : L'assistant garde le jour d'ajout d'un houblon à cru quand il change sa quantité.
+
+Dans l'éditeur de recette, une proposition de l'assistant qui modifiait un houblon à cru
+effaçait son jour d'ajout. Le jour est maintenant gardé tant que le houblon reste à cru. Il
+est retiré si la proposition déplace le houblon vers l'ébullition ou le whirlpool.
+
+### v0.2.20 — technique
+
+Premières corrections de la revue d'ensemble.
+
+- Tickets : `applyIssue` ignore pour le statut un état d'Issue plus ancien que
+  `github_updated_at` stocké. Un événement du webhook arrivé en retard ou rejoué ne fait plus
+  repasser un ticket refusé, clos ou livré à un statut ouvert. Les commentaires restent relevés.
+  Une date stockée plus de 5 minutes après l'heure du serveur se lit comme illisible.
+- Livraison : `ingest/**`, `exchange/bin/**` et `effacement-l1/**` entrent dans les fichiers
+  sensibles (`SENSITIVE_DELIVERY_PATTERNS`, bloc L3, ADR-008, P43). Ces scripts tournent sur le
+  poste de l'administrateur avec ses identifiants de production. Le prompt de la routine de
+  développement change (point 5 et L3) : il est à recoller sur claude.ai.
+- Règles : `brewed_at` posé ne peut plus redevenir nul ni absent. Avant, ce retour à nul
+  permettait de changer le déroulé d'un brassin commencé. Changer la date reste permis.
+- Règles : un test mesure la marge de 11 requêtes dans le budget de 1 000 expressions et échoue
+  sous un plancher. La création du plus grand brassin garde 6 expressions.
+- `exchange/` : `update_hop` garde `timing.time` d'un houblon qui reste à cru.
+- CI : job « Ingestion — format, tests » (`ingest/`, émulateur Firestore, aucun secret), à
+  ajouter aux contrôles exigés par le ruleset de `main`. `setup-projet.sh` installe `ingest/`.
+
 ### v0.2.19 — technique
 
 `CLAUDE.md` corrigé après une revue d'ensemble du dépôt. Aucune vérification n'est retirée ni

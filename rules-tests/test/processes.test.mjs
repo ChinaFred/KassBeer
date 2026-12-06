@@ -2,6 +2,8 @@
 // (process_templates/), déroulé figé d'un brassin (brews/{id}.process), choix par
 // défaut (users/{uid}/preferences/processes). Cinq profils (P4), plus : process changé
 // sur un brassin commencé refusé, process à la création refusé, lot de 60 step_skipped.
+// brewed_at posé ne redevient ni nul ni absent (cinq profils) : sans ce contrôle, trois
+// écritures changeaient le déroulé d'un brassin commencé.
 
 import { describe, it } from "node:test";
 import {
@@ -306,6 +308,89 @@ describe("brews — déroulé figé (process), règles du champ", () => {
   it("départ d'un brassin prévu avec déroulé (statut et brewed_at) : autorisé", async () => {
     await seed(state.env, { "brews/b-a": brew(uidOf("owner"), { process: brewProcess() }) });
     await expectRule(true, update({ status: "brewing", brewed_at: BREWED_AT }));
+  });
+});
+
+// Une date de brassage posée ne redevient ni nulle ni absente : sinon le propriétaire
+// remet brewed_at à null, change process, puis repose brewed_at.
+describe("brews — brewed_at posé ne se retire plus, cinq profils", () => {
+  const OTHER_DATE = Timestamp.fromDate(new Date("2026-11-21T08:30:00Z"));
+  const seedStarted = () =>
+    seed(state.env, {
+      "brews/b-a": brew(uidOf("owner"), {
+        status: "brewing",
+        brewed_at: BREWED_AT,
+        process: brewProcess(),
+      }),
+    });
+  const update = (name, fields) =>
+    db(state.env, name)
+      .doc("brews/b-a")
+      .update(withName(name, { ...fields, updated_at: serverTimestamp() }));
+
+  for (const name of FIVE_PROFILES) {
+    const owner = name === "owner";
+
+    it(`${name} remet à null le brewed_at du brassin commencé de brewer-a : refusé`, async () => {
+      await seedStarted();
+      await expectRule(false, update(name, { brewed_at: null }));
+    });
+
+    it(`${name} retire le brewed_at du brassin commencé de brewer-a : refusé`, async () => {
+      await seedStarted();
+      await expectRule(false, update(name, { brewed_at: deleteField() }));
+    });
+
+    it(`${name} pose brewed_at sur le brassin prévu de brewer-a : ${owner ? "autorisé" : "refusé"}`, async () => {
+      await expectRule(owner, update(name, { brewed_at: BREWED_AT }));
+    });
+
+    it(`${name} change la date de brewed_at du brassin commencé de brewer-a : ${owner ? "autorisé" : "refusé"}`, async () => {
+      await seedStarted();
+      await expectRule(owner, update(name, { brewed_at: OTHER_DATE }));
+    });
+  }
+
+  it("owner : brewed_at remis à null avec le statut « planned » : refusé", async () => {
+    await seedStarted();
+    await expectRule(false, update("owner", { status: "planned", brewed_at: null }));
+  });
+
+  it("owner : brewed_at remis à null et déroulé changé dans la même écriture : refusé", async () => {
+    await seedStarted();
+    await expectRule(
+      false,
+      update("owner", { brewed_at: null, process: brewProcess({ template_name: "Autre" }) }),
+    );
+  });
+
+  it("owner : brewed_at retiré par un set() complet : refusé", async () => {
+    await seedStarted();
+    const { brewed_at, ...rest } = brew(uidOf("owner"), {
+      status: "brewing",
+      brewed_at: BREWED_AT,
+      process: brewProcess(),
+    });
+    await expectRule(
+      false,
+      db(state.env, "owner")
+        .doc("brews/b-a")
+        .set(withName("owner", { ...rest, updated_at: serverTimestamp() })),
+    );
+  });
+
+  it("owner : planned_for changé sur un brassin commencé, brewed_at inchangé : autorisé", async () => {
+    await seedStarted();
+    await expectRule(true, update("owner", { planned_for: OTHER_DATE }));
+  });
+
+  it("owner : brewed_at nul écrit sur un brassin prévu : autorisé", async () => {
+    await expectRule(true, update("owner", { brewed_at: null }));
+  });
+
+  it("owner : brassin prévu au brewed_at nul stocké, départ : autorisé", async () => {
+    await seed(state.env, { "brews/b-a": brew(uidOf("owner"), { brewed_at: null }) });
+    await expectRule(true, update("owner", { status: "brewing", brewed_at: BREWED_AT }));
   });
 });
 

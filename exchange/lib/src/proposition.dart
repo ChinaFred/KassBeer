@@ -531,8 +531,11 @@ class PropositionRefusee extends ResultatProposition {
 /// avant celle du modèle. Sans valeur dans la Bibliothèque, la valeur du
 /// modèle est gardée et marquée ([MarqueIa]). Une ligne modifiée qui garde sa
 /// clé d'ingrédient garde ses valeurs et leurs marques quand l'opération ne
-/// les donne pas ; un renommage passe par un retrait puis un ajout. Une
-/// liste sans index dans [bibliotheque] n'est pas résolue.
+/// les donne pas ; un renommage passe par un retrait puis un ajout. Un
+/// houblon à cru modifié qui reste à cru garde son jour d'ajout
+/// (`timing.time`), qu'aucune opération ne porte ; s'il passe à l'ébullition
+/// ou au whirlpool, ce jour n'est pas gardé. Une liste sans index dans
+/// [bibliotheque] n'est pas résolue.
 ///
 /// Le résultat passe par [lireRecettePartielle] : une recette refusée rend
 /// [PropositionRefusee].
@@ -917,8 +920,16 @@ class _Application {
             (raison: RaisonRefusOperation.valeurManquante, champ: 'days'),
           );
         }
+        // Aucune opération ne porte le jour d'ajout (`timing.time`) : une
+        // ligne qui reste à cru garde le sien. `_modifier` a déjà vérifié
+        // que la ligne porte le même nom.
+        final ancien = _map(ancienne?['timing']);
+        final jourAjout = ancien?['use'] == 'add_to_fermentation'
+            ? ancien!['time']
+            : null;
         timing = {
           'use': 'add_to_fermentation',
+          if (jourAjout != null) 'time': _copie(jourAjout),
           'duration': _mesure(((jours as num) * 1440).round(), 'min'),
         };
       case final use:

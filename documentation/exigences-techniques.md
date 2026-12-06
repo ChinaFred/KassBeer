@@ -1645,7 +1645,7 @@ Lisible par le groupe, mesures comprises, sans coût. La recette et l'équipemen
 | `recipe_id` | string \| null : recette d'origine, immuable |
 | `name` | string, obligatoire (120) |
 | `status` | string, obligatoire : `planned`, `brewing`, `fermenting`, `conditioning`, `done`, `abandoned`. Le jour de brassage passe de `planned` à `brewing` (premier début d'étape) puis à `fermenting` (« Terminer le brassage »), par des écritures simples ou un `WriteBatch`, jamais une transaction ; les règles ne contrôlent pas l'ordre des statuts |
-| `planned_for`, `brewed_at` | timestamp \| null : `brewed_at` = `measured_at` du premier début d'étape. Aucun champ « préparé » ni heure prévue recalculée |
+| `planned_for`, `brewed_at` | timestamp \| null : `brewed_at` = `measured_at` du premier début d'étape. Une fois posé, `brewed_at` ne redevient ni nul ni absent (règles) ; il se change d'une date à une autre (Admin › Import). Aucun champ « préparé » ni heure prévue recalculée |
 | `recipe_snapshot` | map, obligatoire, immuable : copie de la recette, même forme que `recipes/` (enveloppe, `format_version` 1, `recipe` en BeerJSON partiel, `brew_steps` compris, 60 éléments au plus), plus `updated_at` de la recette au moment de la copie. Mêmes contrôles des règles que `recipes/`, à la création du brassin. `owner_name`, s'il est présent, est une chaîne de 1 à 80 caractères (celui de l'auteur de la recette, pas forcément celui qui brasse). Une version de format inconnue rend le brassin illisible |
 | `equipment_snapshot` | map, obligatoire, immuable : copie de l'équipement, mêmes champs de premier niveau ; `owner_name` borné comme dans `recipe_snapshot` |
 | `adjustments` | map \| null : ajustements du jour, jamais écrits dans la recette. Clés en liste blanche, chacune number \| null : `batch_volume_l`, `mash_water_l`, `sparge_water_l`, `pre_boil_volume_l`, `post_boil_volume_l`, `fermenter_volume_l`, `boil_off_l_per_h`, `mash_temp_c`, `mash_time_min`, `boil_time_min`, `mash_efficiency_pct`. Chaque valeur est finie et strictement comprise entre -1e9 et 1e9 ; `mash_efficiency_pct` est borné de 0 à 100. Aucune autre clé, donc aucun prix ni coût (P5) |
@@ -2081,7 +2081,7 @@ d'anciens tickets ; `retryTicketSend` le retire à la relance suivante, et plus 
 | `status_changed_at` | timestamp : chaque changement de statut, sauf `pending` → `received`, et chaque nouvelle réponse |
 | `github_issue_number`, `github_url` | numéro de l'Issue ; adresse construite depuis le numéro (`https://github.com/ChinaFred/KassBeer/issues/N`) |
 | `github_checked_at` | timestamp de la dernière relecture de l'Issue (tri de la passe horaire) |
-| `github_updated_at` | `updated_at` de l'Issue à la dernière relecture : la passe horaire sur les Issues modifiées et le webhook `issues` ne relisent les commentaires que s'il change ; un commentaire du compte 16348852 reçu par le webhook, et la relecture des tickets ouverts de la passe horaire, les relisent toujours |
+| `github_updated_at` | `updated_at` de l'Issue à la dernière relecture ; un état d'Issue strictement antérieur ne change plus le statut et ne remplace pas cette date (un état de même date s'applique) : la passe horaire sur les Issues modifiées et le webhook `issues` ne relisent les commentaires que s'il change ; un commentaire du compte 16348852 reçu par le webhook, et la relecture des tickets ouverts de la passe horaire, les relisent toujours |
 | `send_attempts` | entier : essais d'envoi en échec ; au dixième, `send_failed` |
 | `last_send_error` | string, 300 caractères au plus : code HTTP et message de GitHub, jamais le jeton |
 | `send_lease_until` | timestamp : bail de deux minutes d'un envoi en cours |
@@ -2480,7 +2480,7 @@ Un membre est un compte connecté par Google (`firebase.sign_in_provider == 'goo
 |---|---|---|---|---|
 | `members/{email}` | son propre document (même absent) pour tout compte Google vérifié ; tous pour l'admin | admin | personne | admin, sauf son propre document et celui d'un autre admin (`resource.data.role != 'admin'`) |
 | `recipes/`, `equipment/` | membres | membre, à son `owner_uid` ; `owner_name` absent ou égal au nom du jeton (`request.auth.token.name`, 1 à 80 caractères) | propriétaire, `owner_uid` et `created_at` inchangés, `owner_name` comme à la création | propriétaire |
-| `brews/` | membres | membre, à son `owner_uid` ; `owner_name` comme dans `recipes/` ; champs de création seuls (`owner_uid`, `owner_name`, `recipe_id`, `name`, `status`, `planned_for`, `notes`, `imported_from`, copies, dates) ; `recipe_snapshot` contrôlé comme `recipes/` | propriétaire ; `recipe_id`, `recipe_snapshot`, `equipment_snapshot` inchangés ; liste blanche des clés ; seuls les champs changés sont contrôlés, par groupe (nom, statut, dates, ajustements, embouteillage, mesures retenues et `sugars_in_wort`, notes et `imported_from`, `process`) ; `process` changé seulement si `brewed_at` est nul avant et après l'écriture, nul ou map aux clés `format_version` (== 1), `template_id` (128), `template_name` (120), `sessions` (liste de 1 à 5) ; `owner_name` comme à la création | propriétaire |
+| `brews/` | membres | membre, à son `owner_uid` ; `owner_name` comme dans `recipes/` ; champs de création seuls (`owner_uid`, `owner_name`, `recipe_id`, `name`, `status`, `planned_for`, `notes`, `imported_from`, copies, dates) ; `recipe_snapshot` contrôlé comme `recipes/` | propriétaire ; `recipe_id`, `recipe_snapshot`, `equipment_snapshot` inchangés ; liste blanche des clés ; seuls les champs changés sont contrôlés, par groupe (nom, statut, dates, ajustements, embouteillage, mesures retenues et `sugars_in_wort`, notes et `imported_from`, `process`) ; `brewed_at` posé jamais remis à nul ni retiré, une autre date reste permise ; `process` changé seulement si `brewed_at` est nul avant et après l'écriture, nul ou map aux clés `format_version` (== 1), `template_id` (128), `template_name` (120), `sessions` (liste de 1 à 5) ; `owner_name` comme à la création | propriétaire |
 | `process_templates/` | membres | membre, à son `owner_uid` (`createdByMe`), `owner_name` comme dans `recipes/` ; clés en liste blanche, `format_version == 1`, `name` 1 à 120, `notes` 10 000, `sessions` liste de 1 à 5 | propriétaire (`updatedByOwner`), même forme | propriétaire |
 | `brews/{id}/events/` | membres | propriétaire du brassin existant, à son `owner_uid`, forme selon `kind` ; `time_estimated` et `date_estimated` à `true` seulement (`estimatedOk`) ; lecture de densité selon l'instrument (`densityOk`) | auteur : `value`, `note`, `measured_at`, et pour une densité l'instrument et sa lecture, forme gardée ; `time_estimated` et `date_estimated` seulement retirés, avec `measured_at` changé (`estimationRetireeOk`) | auteur |
 | `users/{uid}/**` | propriétaire | refusé, sauf les collections ci-dessous | refusé, sauf les collections ci-dessous | refusé, sauf les collections ci-dessous |
@@ -2693,6 +2693,37 @@ nombre sont refusés (`size()` en erreur). Tests : `rules-tests/test/ai_proposed
 acceptées, 101 refusées, sur `recipes/` et dans la copie figée) et le test « budget des
 règles » (`recipe_format.test.mjs`), dont la plus grande recette porte 100 marques.
 
+**Mesure automatique (2026-12-06).** Le test « marge mesurée » de `recipe_format.test.mjs`
+remplace la mesure à la main par des `pad()`. `rules-tests/test/budget.mjs` charge dans
+l'émulateur une copie en mémoire de `firestore.rules`, où N expressions sans effet précèdent la
+condition de la règle mesurée, cherche le plus grand N accepté, puis recharge les règles du
+dépôt. Le fichier versionné n'est pas modifié. Étalonnage vérifié par le test : une règle
+`if true` accepte 999 expressions ajoutées ; un littéral, une négation, un appel de méthode, une
+comparaison et un élément de liste coûtent une expression, un `&&` deux. Une marge de 0, 1 ou 2
+se lit 0 : la plus petite forme ajoutée coûte 3 expressions. Chaque requête a un plancher écrit
+dans le test, égal à la marge mesurée ; le test affiche la marge et échoue sous le plancher.
+
+| Requête (plus grand cas permis) | Avant `brewed_at` figé | Marge, en expressions |
+|---|---|---|
+| Création de la plus grande recette (100 marques `ai_proposed`) | 247 | 247 |
+| Réécriture complète de la plus grande recette | 234 | 234 |
+| Création du brassin qui la copie, tous les champs de création, équipement complet | 6 | 6 |
+| Brassin prévu qui copie la plus grande recette : écriture du plus grand déroulé | 595 | 595 |
+| Même brassin avec le plus grand déroulé : départ (`status`, `brewed_at`) | 671 | 661 |
+| Brassin du 22 novembre, plus grande recette, plus grand déroulé, 11 ajustements : statut | 716 | 716 |
+| Même brassin : date de brassage changée | 682 | 665 |
+| Même brassin : embouteillage et statut | 566 | 566 |
+| Brassin du 22 novembre sans ajustements : écriture des 11 ajustements | 278 | 278 |
+| Événement : densité au réfractomètre en fermentation, note de 2 000 caractères | 631 | 631 |
+| Événement : flottant à heure estimée corrigé en réfractomètre, heure changée | 593 | 593 |
+
+La création d'un brassin garde 6 expressions : un `pad()` (environ 4) passait et deux étaient
+refusés, ce que les mesures précédentes notaient « marge nulle ». Le contrôle « `brewed_at` posé
+ne redevient ni nul ni absent » vit dans le groupe des dates d'`isBrewUpdate` : il coûte 10
+expressions au départ d'un brassin, 17 quand la date change sur un brassin commencé, et rien
+quand ni `planned_for` ni `brewed_at` ne change. La colonne « Avant » de ces deux lignes est
+déduite de l'écart mesuré avant et après le contrôle ; les autres lignes sont mesurées.
+
 L'application n'écrit jamais tous les groupes d'un coup : sa plus grosse modification est
 l'embouteillage avec le statut. Des tests rejouent la plus grande recette permise, un brassin
 qui la copie avec tous les champs de création, et le brassin du 22 novembre avec
@@ -2746,7 +2777,13 @@ sur un brassin prévu, sa lecture, `process` à la création (refusé) et sur un
 (refusé), et `users/{uid}/preferences/processes` ; il vérifie les formes refusées (6 journées,
 aucune, `format_version` 2, clé hors liste, `template_id` de 129 caractères), `process` écrit
 avec `brewed_at` dans la même écriture (refusé), un départ qui ne touche pas `process`
-(accepté), et un lot de 60 `step_skipped` (accepté). `numbers.test.mjs` vérifie que
+(accepté), et un lot de 60 `step_skipped` (accepté). Il rejoue aussi pour les cinq profils
+`brewed_at` remis à nul ou retiré sur un brassin commencé (refusé pour tous), posé sur un
+brassin prévu et changé de date sur un brassin commencé (propriétaire seul). Limite connue : les
+règles figent le déroulé contre une écriture, pas contre une suppression suivie d'une recréation.
+Le propriétaire peut supprimer son brassin commencé et le recréer sous le même identifiant avec un
+autre déroulé ; les `events/` et le coût figé de l'ancien document restent et se lisent avec le
+nouveau, dont seul `created_at` change. `numbers.test.mjs` vérifie que
 les règles refusent Infinity, -Infinity, NaN, ±1e9 et acceptent ±999 999 999, 0 et 1,5, et
 borne `mash_efficiency_pct` de 0 à 100 ; `content.test.mjs` fait de même dans `adjustments`.
 `users.test.mjs` rejoue `prices`, `fees`, `stock` et `brew_costs` pour les cinq profils
@@ -3067,7 +3104,7 @@ chaque opération du schéma a son application, et aucune autre) :
 | `set_batch_size_l` | **`value`** (au-delà de 0, 10 000 au plus) | `batch_size` en `l` |
 | `set_boil_time_min` | **`value`** (entier de 0 à 600) | `boil.boil_time` |
 | `add_fermentable`, `update_fermentable` | **`index`** (modification), **`name`**, **`type`**, **`amount_g`** ; `color_ebc` (0 à 2 000), `yield_pct` | ligne ajoutée en fin de liste, ou remplacée |
-| `add_hop`, `update_hop` | **`index`** (modification), **`name`**, **`form`**, **`amount_g`**, **`use`** (`boil`, `whirlpool`, `dry_hop`) ; `time_min` (`boil` ; `whirlpool`, 1 au moins), `days` (`dry_hop`, converti en minutes) ; `alpha_acid_pct` | `timing` `add_to_boil` (`time`, ou `time` 0 et `duration`) ou `add_to_fermentation` (`duration`) |
+| `add_hop`, `update_hop` | **`index`** (modification), **`name`**, **`form`**, **`amount_g`**, **`use`** (`boil`, `whirlpool`, `dry_hop`) ; `time_min` (`boil` ; `whirlpool`, 1 au moins), `days` (`dry_hop`, converti en minutes) ; `alpha_acid_pct` | `timing` `add_to_boil` (`time`, ou `time` 0 et `duration`) ou `add_to_fermentation` (`duration` ; `time`, jour d'ajout, gardé de la ligne modifiée si elle était déjà à cru) |
 | `add_misc`, `update_misc` | **`index`** (modification), **`name`**, **`moment`** (`mash`, `boil`, `after_boil`, `fermentation`, `bottling`) ; `amount_g` ou `amount_l`, l'un des deux exactement ; `time_min` | ligne ajoutée ou remplacée |
 | `set_culture` | **`name`** ; `type`, `form`, `attenuation_pct` | première levure remplacée, ou ajoutée |
 | `add_mash_step`, `update_mash_step` | **`index`** (modification, 0 à 19), **`name`**, **`temperature_c`** (0 à 100), **`time_min`** | palier ajouté ou remplacé (type gardé) |
@@ -3090,7 +3127,9 @@ ligne ajoutée ou modifiée : le nom se résout dans l'`IndexImport` reçu, et `
 reprend ses valeurs, comme Recettes › Importer ; la valeur de la Bibliothèque passe toujours
 avant celle du modèle ; sans elle, la valeur du modèle est gardée et marquée dans `ai_proposed`.
 Une ligne modifiée qui garde sa clé d'ingrédient garde ses valeurs techniques et leurs marques
-quand l'opération ne les donne pas. Le résultat passe par `lireRecettePartielle` (publique dans
+quand l'opération ne les donne pas. Aucune opération ne porte le jour d'ajout d'un houblon à cru
+(`timing.time`) : `update_hop` le garde quand la ligne était à cru et le reste (`dry_hop`), et ne
+le garde pas quand elle passe à `boil` ou `whirlpool`. Le résultat passe par `lireRecettePartielle` (publique dans
 `exchange.dart`, mêmes bornes qu'un import) : `PropositionAppliquee` (recette relue, marques des
 ingrédients présents, sans ambiguïté par `marquesCoherentes`, refus, reprises, modifications de
 la relecture) ou `PropositionRefusee`
@@ -3707,7 +3746,9 @@ absents refusés, autre collection refusée, `beer_hop_aromas` sans `aromes.json
 `beer_cultures` : simulation puis ancien identifiant supprimé, plafond et seuil de 90 % ;
 `beer_culture_aromas` : motif `culture-`, plafond, seuil de 90 %, refus sans
 `levures/aromes.json`) ;
-`npm run test:unitaires` sans émulateur. La CI ne lance pas encore `ingest/` (ADR-005, D2).
+`npm run test:unitaires` sans émulateur. Depuis la v0.2.20, le job « Ingestion — format, tests »
+de `ci.yml` lance `npm run format:check` et `npm test` d'`ingest/` sous l'émulateur Firestore, sans
+secret (Node 24, Java 21, `rules-tests/` installé pour le schéma partiel).
 
 ## Descriptions aromatiques des houblons (ADR-013)
 
@@ -4470,7 +4511,17 @@ commentaire reconnu sans second commentaire, reprise d'un `applying` expiré, se
 `src/tickets/issueState.ts` applique l'état d'une Issue à son ticket, pour la passe horaire, le
 webhook et une décision qui trouve son Issue déjà fermée : le statut est recalculé sur le
 ticket relu en transaction, et les analyses sont écrites avant le ticket (un échec laisse
-`github_updated_at` inchangé, la passe suivante relit).
+`github_updated_at` inchangé, la passe suivante relit). Un état d'Issue dont `updated_at` est
+strictement antérieur à `github_updated_at` stocké (`isOlderIssueSnapshot` de `model.ts` :
+événement du webhook rejoué ou livré en retard, liste de la passe horaire lue avant une
+écriture plus récente) ne change ni le statut, ni `allowed_decisions`, ni `delivered_*`, ni
+`github_updated_at`, ni `github_checked_at` ; la comparaison se refait sur le ticket relu en
+transaction. Un état de même date s'applique : GitHub date à la seconde. Une date stockée plus
+de 5 minutes après l'heure du serveur se lit comme illisible : l'état lu s'applique et la
+remplace. Les commentaires se
+lisent sur GitHub, pas dans la charge de l'événement : un événement périmé relève quand même
+les analyses, les arrêts, les comptes rendus de livraison et la réponse (tests :
+`functions/test/issueState.test.ts`).
 
 **Garde des callables** (`src/auth.ts`, ADR-008, P30, P31). `requireAdmin` et
 `requireMember` sont la première instruction de chaque callable, avant toute lecture de ses
@@ -4680,8 +4731,12 @@ relancer. »). Un résultat `unknown` est compté et bloque une relance jusqu'à
    (`SENSITIVE_DELIVERY_PATTERNS` de `delivery.ts`, liste d'ADR-008 « Livraison » plus
    `app/pubspec.lock`, `brewing/pubspec.lock`, `exchange/pubspec.lock`, `app/android/gradlew`,
    `app/android/gradlew.bat`, `**/hook/**`, `**/.claude/**`, `functions/src/auth.ts`,
-   `functions/src/config.ts`, `functions/src/tickets/delivery.ts` et
-   `test-fixtures/member_access.json`), sinon `delivery_sensitive_files` ; un 403 sur
+   `functions/src/config.ts`, `functions/src/tickets/delivery.ts`,
+   `test-fixtures/member_access.json` et les scripts du poste de l'administrateur, en entier :
+   `ingest/**` (qui remplace `ingest/package.json`, `ingest/package-lock.json` et
+   `ingest/prettier.config.*`), `exchange/bin/**` et `effacement-l1/**` ; la CI lance les tests
+   d'`ingest/`, jamais ces scripts, et l'administrateur les lance avec ses identifiants Google et
+   `ANTHROPIC_API_KEY`), sinon `delivery_sensitive_files` ; un 403 sur
    `GET /actions/runs` refusé en `github_actions_forbidden` (« Le jeton GitHub ne peut pas
    lire la CI : sur GitHub, donnez-lui le droit « Actions : lecture ». »), sans `token_invalid_since` ; `ready` vrai,
    sinon `delivery_ci_not_green` ; puis verrou des
@@ -5013,7 +5068,7 @@ nouvel appel de la décision. 3. Liste des Issues `source:app` modifiées depuis
 un à un (un commentaire modifié ne change pas `updated_at` de l'Issue) ; un 404 ou un
 410 pose `issue_missing_since` et journalise à chaque passe, sans changer le statut. Pour chaque Issue :
 statut (table d'ADR-006, plus `statut:analysé` → `analyzed` d'ADR-008 ; un état antérieur à
-`answer_reset_at` ne change pas le statut), `allowed_decisions` réécrit au changement de statut ou s'il ne suit
+`answer_reset_at`, ou strictement antérieur à `github_updated_at` stocké, ne change pas le statut), `allowed_decisions` réécrit au changement de statut ou s'il ne suit
 pas le statut, réponse « Réponse : » du compte numérique 16348852 et analyses
 (commentaires relus quand `updated_at` de l'Issue a changé, aucun commentaire d'un autre
 compte), et, au passage à `delivered`, la PR de livraison : dernier
@@ -5770,8 +5825,10 @@ particulier « Chaîne de travail », « Version », « Tickets », « Git » et
      app/android/gradlew.bat, tout dossier hook/ (**/hook/**) ; une dépendance ajoutée ou
      montée (app/pubspec.lock, brewing/pubspec.lock, exchange/pubspec.lock) reste permise, de
      même qu'un changement de functions/src/auth.ts, functions/src/config.ts,
-     functions/src/tickets/delivery.ts ou test-fixtures/member_access.json, mais la pull
-     request se fusionnera alors à la main (L3) ;
+     functions/src/tickets/delivery.ts ou test-fixtures/member_access.json, ou d'un script du
+     poste de l'administrateur (ingest/** hors des trois fichiers interdits ci-dessus,
+     exchange/bin/**, effacement-l1/**), mais la pull request se fusionnera alors à la main
+     (L3) ;
    - la seule étiquette que tu poses est statut:en-cours (point 6) ; tu n'en retires aucune ;
    - tu ne commences jamais un commentaire par « Réponse », ni par « ## Précisions », ni par
      « ## Analyse », ni par « ## Livraison » ; tout arrêt (points 3, 4 et 6) commence par
@@ -5846,9 +5903,9 @@ L3. Lis gh api repos/ChinaFred/KassBeer/pulls/M/files --paginate. Mille fichiers
      - functions/package.json
      - functions/package-lock.json
      - functions/prettier.config.*
-     - ingest/package.json
-     - ingest/package-lock.json
-     - ingest/prettier.config.*
+     - ingest/**
+     - exchange/bin/**
+     - effacement-l1/**
      - app/android/**/*.gradle
      - app/android/**/*.gradle.kts
      - app/android/gradle.properties
@@ -6045,6 +6102,7 @@ manuel. Un nouveau push annule le run en cours de la même référence. Permissi
 | Version et outillage | `git fetch --tags`, puis `node scripts/check-version.mjs` : sur une PR avec `--base origin/<base de la PR>` (HEAD est le commit de fusion préparé par GitHub) ; sur un push de `main` avec `--base <commit d'avant le push>` ; sur un push d'une autre branche, contre `origin/main`. Non lancé sur un lancement manuel. Puis `node scripts/check-agents.mjs` et `node --test scripts/*.test.mjs` (dont `changelog-recent.test.mjs`) |
 | Flutter et brewing | Flutter 3.44.6. Dans `brewing/`, puis dans `exchange/` (v0.1.20) : `dart pub get`, `pubspec.lock` à jour, `dart analyze --fatal-infos`, `dart format` vérifié, `dart test`. Dans `app/` : `flutter pub get`, `pubspec.lock` à jour, `node scripts/changelog-recent.mjs` (asset des nouveautés régénéré), `flutter analyze`, `dart format --output=none --set-exit-if-changed lib test`, `flutter test`, `flutter build web --release` sans configuration Firebase |
 | Règles — émulateur | Node 22, Java 21 (Temurin), `npm ci` et `npm test` dans `rules-tests/` (projet `demo-kassbeer`) : `firestore.rules` et `storage.rules` contre les émulateurs Firestore et Storage. Binaires des émulateurs en cache (clé `firebase-emulators-storage-…`) |
+| Ingestion — format, tests | Node 24, Java 21 (Temurin), `npm ci` dans `rules-tests/` (schéma partiel lu par `ingest/`) puis dans `ingest/`, `npm run format:check`, `npm test` sous l'émulateur Firestore (projet `demo-kassbeer`). Aucun script de production lancé, aucun secret (v0.2.20) |
 | Functions — lint, build, tests | Node 24, dans `functions/` : `npm ci`, `npm run lint` (ESLint et Prettier), `npm run build`, `npm test`, puis manifeste des fonctions (`firebase-functions` avec `FUNCTIONS_MANIFEST_OUTPUT_PATH`), contrôlé par `jq` : déclencheurs HTTP et callables limités à la liste fermée d'ADR-008, d'ADR-011 et d'ADR-016 déjà livrée (`githubTicketWebhook`, seul `invoker: "public"`, `maxInstances` 5 et 60 s ; `answerTicketAnalysis`, `maxInstances` 2 et 60 s ; `launchTicketAnalysis` et `launchTicketDevelopment`, `maxInstances` 1 et 120 s ; `launchTicketDelivery`, `maxInstances` 1 et 180 s ; `attachTicketScreenshot`, `maxInstances` 2 et 60 s ; `queryLogs`, `maxInstances` 1, 60 s et `concurrency` 1 ; `saveAiSettings`, `maxInstances` 1 et 60 s ; `recipeAssistantTurn`, `maxInstances` 2, 120 s et `concurrency` 4), tâches planifiées `syncTickets` et `startQueuedDelivery` seules (`startQueuedDelivery` : `maxInstances` 1, 300 s, `concurrency` 1, `*/5 * * * *`, `retryCount` 0), aucun déclencheur bloquant ni de file, `maxInstances` sur chaque fonction ; sinon échec « Point d'accès hors de la liste fermée d'ADR-008, ou réglages différents (P25). » ; secrets : `GITHUB_TICKETS_TOKEN` partout, chacun des autres monté par les seules fonctions de P25 (table `$only` du filtre : `GITHUB_WEBHOOK_SECRET` → `githubTicketWebhook`, `TICKETS_ROUTINE_ANALYSIS_*` → `launchTicketAnalysis`, `TICKETS_ROUTINE_DEV_*` → `launchTicketDevelopment`, `launchTicketDelivery` et `startQueuedDelivery`, `ANTHROPIC_API_KEY` → `recipeAssistantTurn`), aucun secret monté par `queryLogs` ni `saveAiSettings`, aucun autre que `ANTHROPIC_API_KEY` par `recipeAssistantTurn`, aucun autre secret déclaré ; sinon échec « Une fonction lit un secret hors de la liste de P25, ou un secret monté par une autre fonction que la sienne. » Même filtre que `deploy.yml` : une PR verte ne se fait pas refuser au déploiement |
 | Android — compilation | quand le diff touche `app/pubspec.yaml`, `app/pubspec.lock` ou `app/android/`, et toujours sur un lancement manuel : `node scripts/changelog-recent.mjs`, puis `flutter build apk --release`, Java 17, signé par une clé jetable générée par `keytool` dans le job. Sinon le job réussit sans compiler |
 
@@ -6357,7 +6415,7 @@ du client, pas des secrets.
 | Workload Identity Federation | pool `github`, fournisseur `kassbeer-deploy`, compte de service `github-deploy`, rôles listés dans « Réglages faits une fois » (cinq au départ, plus ceux des Functions) |
 | GitHub, environnement `production` | règle de branche `main` posée ; les dix variables et les quatre secrets de signature posés |
 | Plan GitHub | Free, dépôt public depuis le 2026-11-07 (ADR-002). Minutes des runners standard gratuites. Le run 42366279942 a lu 9 variables de `production` sur 10, avant la pose des secrets ; le run 42381643401 a lu les 10 variables et les 4 secrets |
-| GitHub, rulesets | `main` : PR requise, 0 approbation, fusion par commit de fusion, quatre contrôles requis, à jour avec `main`, ni force push ni suppression ; tags `v*` : ni suppression ni mise à jour ; aucun contournement |
+| GitHub, rulesets | `main` : PR requise, 0 approbation, fusion par commit de fusion, cinq contrôles requis (le job Ingestion de la v0.2.20 reste à ajouter), à jour avec `main`, ni force push ni suppression ; tags `v*` : ni suppression ni mise à jour ; aucun contournement |
 | GitHub, sécurité | approbation des workflows pour tout contributeur externe, actions limitées, secret scanning, push protection, alertes Dependabot, signalement privé de failles |
 
 Les secrets de signature se posent par les quatre commandes `gh secret set` de

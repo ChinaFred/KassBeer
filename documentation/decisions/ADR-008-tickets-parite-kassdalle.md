@@ -342,6 +342,13 @@ Risque accepté : une PR qui modifie un autre fichier du serveur (`launch.ts`, `
 peut retirer un contrôle et rester livrable par « Livrer » ; la liste L3 du prompt et la
 relecture de la PR par l'administrateur restent les protections.
 
+2026-12-06, après la revue d'ensemble du dépôt, sur demande de l'utilisateur : `ingest/**`,
+`exchange/bin/**` et `effacement-l1/**` sont sensibles pour la livraison seule. Ces scripts
+tournent sur le poste de l'administrateur avec ses identifiants Google et sa clé de l'API
+d'Anthropic : une PR de routine qui les modifie se fusionne à la main après relecture.
+`ingest/**` remplace dans la liste `ingest/package.json`, `ingest/package-lock.json` et
+`ingest/prettier.config.*`, qui restent interdits à la session de développement.
+
 ### Prompts
 
 Les deux prompts de Kass'Dalle sont repris dans `exigences-techniques.md` avec ces
