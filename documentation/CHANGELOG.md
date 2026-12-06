@@ -4,6 +4,19 @@ Une entrée par version, la plus récente en tête, sous la date du jour. Titre
 `### vX.Y.Z — fonctionnel` (ce que voit l'utilisateur) ou `— technique` (architecture,
 données, outillage), ou les deux.
 
+## 2026-12-06
+
+### v0.2.19 — technique
+
+`CLAUDE.md` corrigé après une revue d'ensemble du dépôt. Aucune vérification n'est retirée ni
+ajoutée.
+Retirés : la phrase de « Structure » sur l'état de la v0.1.0, trois consignes déjà exécutées
+(P25, P42), une annonce de report écrite dans ADR-005 (P19) et trois phrases écrites deux fois
+(P6, P23, P25). Corrigés : la CI ne lance pas
+`ingest/`, dont les contrôles se lancent sur le poste ; `effacement-l1/` sort du dépôt après le
+brassage à blanc (ADR-005, amendements de L2). P28 reprend sa place après P27, et
+`DATA_SOURCES.md` entre dans la liste des documents de « Documentation à tenir à jour ». `guide-reseau.md` décrit le changement.
+
 ## 2026-11-23
 
 ### v0.2.18 — fonctionnel

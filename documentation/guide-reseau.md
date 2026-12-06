@@ -445,6 +445,15 @@ Le 2026-11-22 et le 2026-11-23, toujours pour le ticket #104 et sur décision de
 P39, P43 et P44 décrivent « Relancer la file » (`mode: "resume_queue"`), qui efface l'arrêt de la
 file et le refus du jeton de la routine de développement, sans rien lancer ni compter.
 
+Le 2026-12-06, après une revue d'ensemble du dépôt et sur demande de l'utilisateur, `CLAUDE.md`
+perd ses phrases périmées. Aucune vérification n'est retirée ni ajoutée. « Structure » ne décrit plus
+l'état de la v0.1.0. « Commandes utiles » dit que la CI ne lance pas `ingest/`. `effacement-l1/`
+sort après le brassage à blanc (ADR-005, amendements de L2), et non « à la livraison suivante ».
+P25 et P42 perdent trois consignes déjà exécutées ; P19 perd une annonce de report, écrite dans
+ADR-005 (D1). P6, P23 et P25 perdent chacun une phrase écrite deux fois. P28 reprend sa place
+après P27. `DATA_SOURCES.md` entre dans la liste des documents de « Documentation à tenir à
+jour ».
+
 Le réseau est copié dans chaque projet, puis il y évolue. Pour reprendre une amélioration
 faite dans agent-starter :
 
