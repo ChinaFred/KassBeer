@@ -4734,9 +4734,11 @@ relancer. »). Un résultat `unknown` est compté et bloque une relance jusqu'à
    `functions/src/config.ts`, `functions/src/tickets/delivery.ts`,
    `test-fixtures/member_access.json` et les scripts du poste de l'administrateur, en entier :
    `ingest/**` (qui remplace `ingest/package.json`, `ingest/package-lock.json` et
-   `ingest/prettier.config.*`), `exchange/bin/**` et `effacement-l1/**` ; la CI lance les tests
-   d'`ingest/`, jamais ces scripts, et l'administrateur les lance avec ses identifiants Google et
-   `ANTHROPIC_API_KEY`), sinon `delivery_sensitive_files` ; un 403 sur
+   `ingest/prettier.config.*`), `exchange/bin/**` et `effacement-l1/**`, plus le code qu'ils
+   chargent hors de leur dossier : `exchange/lib/ingestion.dart`, `exchange/lib/src/ingestion/**`,
+   `rules-tests/test/beerjson_partial.mjs` (importé par `ingest/lib/validation.mjs`) et
+   `schemas/**` ; la CI lance les tests d'`ingest/`, jamais ces scripts, et l'administrateur les
+   lance avec ses identifiants Google et `ANTHROPIC_API_KEY`), sinon `delivery_sensitive_files` ; un 403 sur
    `GET /actions/runs` refusé en `github_actions_forbidden` (« Le jeton GitHub ne peut pas
    lire la CI : sur GitHub, donnez-lui le droit « Actions : lecture ». »), sans `token_invalid_since` ; `ready` vrai,
    sinon `delivery_ci_not_green` ; puis verrou des
@@ -5826,9 +5828,10 @@ particulier « Chaîne de travail », « Version », « Tickets », « Git » et
      montée (app/pubspec.lock, brewing/pubspec.lock, exchange/pubspec.lock) reste permise, de
      même qu'un changement de functions/src/auth.ts, functions/src/config.ts,
      functions/src/tickets/delivery.ts ou test-fixtures/member_access.json, ou d'un script du
-     poste de l'administrateur (ingest/** hors des trois fichiers interdits ci-dessus,
-     exchange/bin/**, effacement-l1/**), mais la pull request se fusionnera alors à la main
-     (L3) ;
+     poste de l'administrateur ou du code qu'il charge (ingest/** hors des trois fichiers
+     interdits ci-dessus, exchange/bin/**, exchange/lib/ingestion.dart,
+     exchange/lib/src/ingestion/**, effacement-l1/**, rules-tests/test/beerjson_partial.mjs,
+     schemas/**), mais la pull request se fusionnera alors à la main (L3) ;
    - la seule étiquette que tu poses est statut:en-cours (point 6) ; tu n'en retires aucune ;
    - tu ne commences jamais un commentaire par « Réponse », ni par « ## Précisions », ni par
      « ## Analyse », ni par « ## Livraison » ; tout arrêt (points 3, 4 et 6) commence par
@@ -5905,7 +5908,11 @@ L3. Lis gh api repos/ChinaFred/KassBeer/pulls/M/files --paginate. Mille fichiers
      - functions/prettier.config.*
      - ingest/**
      - exchange/bin/**
+     - exchange/lib/ingestion.dart
+     - exchange/lib/src/ingestion/**
      - effacement-l1/**
+     - rules-tests/test/beerjson_partial.mjs
+     - schemas/**
      - app/android/**/*.gradle
      - app/android/**/*.gradle.kts
      - app/android/gradle.properties

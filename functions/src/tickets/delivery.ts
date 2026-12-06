@@ -14,7 +14,7 @@
  * - `relaunch_ready` (CI terminée en échec) ouvre « Relancer le développement » (P47) ;
  * - fichiers sensibles : liste d'ADR-008 « Livraison », plus les ajouts des décisions de
  *   l'utilisateur du 2026-11-14 et les scripts du poste de l'admin (`ingest/**`,
- *   `exchange/bin/**`, `effacement-l1/**`), écrite une seule fois ici
+ *   `exchange/bin/**`, `effacement-l1/**` et une partie du code qu'ils chargent), écrite une seule fois ici
  *   (`SENSITIVE_DELIVERY_PATTERNS`) et comparée au bloc L3 du prompt par
  *   `functions/test/prompts.test.ts`.
  *
@@ -286,7 +286,12 @@ export function deliveryState(args: {
  * l'administrateur lance sur son poste avec ses identifiants Google et `ANTHROPIC_API_KEY`
  * (`ingest/`, `exchange/bin/`, `effacement-l1/`) y sont en entier : la CI lance leurs
  * tests, jamais les scripts eux-mêmes, et `ingest/**` couvre `ingest/package.json`, `ingest/package-lock.json` et
- * `ingest/prettier.config.*`. Motifs depuis la racine :
+ * `ingest/prettier.config.*`. Une partie du code que ces scripts chargent hors de leur dossier y
+ * est aussi
+ * (décision de l'utilisateur du 2026-12-06) : la préparation de l'ingestion
+ * (`exchange/lib/ingestion.dart`, `exchange/lib/src/ingestion/`), la dérivation du schéma partiel
+ * importée par `ingest/lib/validation.mjs` (`rules-tests/test/beerjson_partial.mjs`) et les
+ * schémas qu'elle lit (`schemas/`). Motifs depuis la racine :
  * un motif qui commence par deux étoiles et une barre vaut pour un nom de fichier à toute
  * profondeur, un motif qui finit par une barre et deux étoiles pour tout un dossier, une étoile
  * seule pour un segment. Casse ignorée. Seule copie côté serveur ; le bloc L3 du prompt de
@@ -311,7 +316,11 @@ export const SENSITIVE_DELIVERY_PATTERNS: readonly string[] = [
   "functions/prettier.config.*",
   "ingest/**",
   "exchange/bin/**",
+  "exchange/lib/ingestion.dart",
+  "exchange/lib/src/ingestion/**",
   "effacement-l1/**",
+  "rules-tests/test/beerjson_partial.mjs",
+  "schemas/**",
   "app/android/**/*.gradle",
   "app/android/**/*.gradle.kts",
   "app/android/gradle.properties",

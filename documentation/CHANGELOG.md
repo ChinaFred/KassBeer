@@ -6,6 +6,18 @@ données, outillage), ou les deux.
 
 ## 2026-12-06
 
+### v0.2.21 — technique
+
+Livraison : la liste des fichiers sensibles reçoit une partie du code que les scripts du poste de
+l'administrateur chargent hors de leur dossier : `exchange/lib/ingestion.dart`,
+`exchange/lib/src/ingestion/**`, `rules-tests/test/beerjson_partial.mjs` et `schemas/**`
+(38 motifs). `ingest/lib/validation.mjs` importe la dérivation du schéma partiel : une PR de
+routine qui la modifiait passait « Livrer » sans relecture, puis s'exécutait avec les identifiants
+de production à l'écriture suivante. Un ticket qui touche l'ingestion se fusionne maintenant à la
+main. Décision de l'utilisateur du 2026-12-06 (ADR-008, P43). ADR-008 liste ce qui reste hors liste
+(`brewing/lib/`, le reste d'`exchange/lib/`). Le prompt de la routine de
+développement change (point 5 et L3) : il est à recoller sur claude.ai.
+
 ### v0.2.20 — fonctionnel
 
 Résumé : L'assistant garde le jour d'ajout d'un houblon à cru quand il change sa quantité.

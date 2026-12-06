@@ -461,6 +461,11 @@ redit que la CI rejoue tous les contrôles. P43 nomme `ingest/**`, `exchange/bin
 de l'administrateur avec ses identifiants de production. Le prompt de développement (point 5 et
 L3) change avec la liste et se recolle sur claude.ai.
 
+Le même jour (v0.2.21), sur décision de l'utilisateur après la relecture de sécurité, P43 nomme
+aussi, dans le code que ces scripts chargent hors de leur dossier, `exchange/lib/ingestion.dart`,
+`exchange/lib/src/ingestion/**`, `rules-tests/test/beerjson_partial.mjs` et `schemas/**`. Le
+prompt de développement (point 5 et L3) se recolle une fois, avec les deux changements.
+
 Le réseau est copié dans chaque projet, puis il y évolue. Pour reprendre une amélioration
 faite dans agent-starter :
 

@@ -286,6 +286,12 @@ describe("livraison : fichiers sensibles (P43)", () => {
       "exchange/bin/lister_ingredients_recettes.dart",
       "effacement-l1/effacer.mjs",
       "effacement-l1/package.json",
+      "exchange/lib/ingestion.dart",
+      "exchange/lib/src/ingestion/fusions.dart",
+      "exchange/lib/src/ingestion/sources/brewtarget.dart",
+      "rules-tests/test/beerjson_partial.mjs",
+      "schemas/beerjson-4370892d44/recipe.json",
+      "Schemas/x.json",
       "app/android/build.gradle",
       "app/android/app/build.gradle.kts",
       "app/android/settings.gradle.kts",
@@ -326,8 +332,11 @@ describe("livraison : fichiers sensibles (P43)", () => {
       "app/lib/hooks.dart",
       "test-fixtures/autre.json",
       "app/android/gradlew.kts",
-      "exchange/lib/ingestion.dart",
+      "exchange/lib/fiches.dart",
+      "exchange/lib/src/proposition.dart",
       "exchange/test/ingestion_test.dart",
+      "rules-tests/test/budget.mjs",
+      "app/schemas/x.json",
       "exchange/binaire.dart",
       "app/ingest/x.mjs",
       "ingest.md",
@@ -343,13 +352,21 @@ describe("livraison : fichiers sensibles (P43)", () => {
       ".github/x",
     ));
 
-  it("liste écrite une fois : 34 motifs, sans doublon", () => {
+  it("liste écrite une fois : 38 motifs, sans doublon", () => {
     assert.equal(new Set(SENSITIVE_DELIVERY_PATTERNS).size, SENSITIVE_DELIVERY_PATTERNS.length);
-    assert.equal(SENSITIVE_DELIVERY_PATTERNS.length, 34);
+    assert.equal(SENSITIVE_DELIVERY_PATTERNS.length, 38);
   });
 
   it("scripts du poste de l'admin : dossiers entiers, sans motif redondant", () => {
-    for (const dir of ["ingest/**", "exchange/bin/**", "effacement-l1/**"]) {
+    for (const dir of [
+      "ingest/**",
+      "exchange/bin/**",
+      "exchange/lib/ingestion.dart",
+      "exchange/lib/src/ingestion/**",
+      "effacement-l1/**",
+      "rules-tests/test/beerjson_partial.mjs",
+      "schemas/**",
+    ]) {
       assert.ok(SENSITIVE_DELIVERY_PATTERNS.includes(dir), dir);
     }
     assert.deepEqual(
