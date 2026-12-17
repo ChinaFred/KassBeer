@@ -2081,7 +2081,7 @@ d'anciens tickets ; `retryTicketSend` le retire à la relance suivante, et plus 
 | `status_changed_at` | timestamp : chaque changement de statut, sauf `pending` → `received`, et chaque nouvelle réponse |
 | `github_issue_number`, `github_url` | numéro de l'Issue ; adresse construite depuis le numéro (`https://github.com/ChinaFred/KassBeer/issues/N`) |
 | `github_checked_at` | timestamp de la dernière relecture de l'Issue (tri de la passe horaire) |
-| `github_updated_at` | `updated_at` de l'Issue à la dernière relecture ; un état d'Issue strictement antérieur ne change plus le statut et ne remplace pas cette date (un état de même date s'applique) : la passe horaire sur les Issues modifiées et le webhook `issues` ne relisent les commentaires que s'il change ; un commentaire du compte 16348852 reçu par le webhook, et la relecture des tickets ouverts de la passe horaire, les relisent toujours |
+| `github_updated_at` | `updated_at` de l'Issue à la dernière relecture, ou de sa fermeture par `refuseTicket` et `closeTicket` ; un état d'Issue strictement antérieur ne change plus le statut et ne remplace pas cette date (un état de même date s'applique) : la passe horaire sur les Issues modifiées et le webhook `issues` ne relisent les commentaires que s'il change ; un commentaire du compte 16348852 reçu par le webhook, et la relecture des tickets ouverts de la passe horaire, les relisent toujours |
 | `send_attempts` | entier : essais d'envoi en échec ; au dixième, `send_failed` |
 | `last_send_error` | string, 300 caractères au plus : code HTTP et message de GitHub, jamais le jeton |
 | `send_lease_until` | timestamp : bail de deux minutes d'un envoi en cours |
@@ -5027,6 +5027,10 @@ puis T7). `validateTicket({ticketId})`, `refuseTicket({ticketId, text})` et
    (heure du serveur pour `validate`, `null` pour `refuse` et `close`), `reply_text` et `reply_at`
    (texte que la passe horaire relira dans le commentaire, préfixe et ligne `Décision`
    retirés), `status_changed_at` quand le statut ou la réponse change, bail retiré ;
+   pour `refuse` et `close`, `github_updated_at` prend `updated_at` de l'Issue fermée (rendu
+   par la fermeture, ou lu à l'étape 2 si l'Issue était déjà fermée par un essai précédent),
+   sauf si la date stockée est plus récente ou si la date rendue est illisible : un événement
+   du webhook antérieur à la fermeture, livré en retard, ne rouvre pas le ticket ;
    décision `applied`, `applied_at`, `steps_done`, `comment_id` ; quand le commentaire d'un
    essai précédent est retrouvé sur l'Issue, `text` de la décision prend le texte publié
    (`decisionTextOfComment`, borné à 4 000 points de code), même si `steps_done` était vide. Réponse

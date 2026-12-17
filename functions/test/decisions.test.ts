@@ -515,9 +515,10 @@ describe("client GitHub : écritures des décisions", () => {
     assert.deepEqual(calls[0].body, { labels: ["validé"] });
   });
 
-  it("fermeture : PATCH /issues/N avec state_reason", async () => {
-    const { calls, fake } = recorder(200, {});
-    await githubClient(TOKEN, fake).closeIssue(12, "not_planned");
+  it("fermeture : PATCH /issues/N avec state_reason, updated_at rendu", async () => {
+    const { calls, fake } = recorder(200, { updated_at: "2026-11-14T09:00:31Z" });
+    const out = await githubClient(TOKEN, fake).closeIssue(12, "not_planned");
+    assert.deepEqual(out, { updatedAt: "2026-11-14T09:00:31Z" });
     assert.equal(calls[0].method, "PATCH");
     assert.match(calls[0].url, /\/issues\/12$/);
     assert.deepEqual(calls[0].body, { state: "closed", state_reason: "not_planned" });

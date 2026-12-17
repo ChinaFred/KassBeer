@@ -65,7 +65,7 @@ import {
 } from "./delivery";
 import { GithubError, githubClient, type FetchLike, type GithubClient } from "./github";
 import { applyIssue } from "./issueState";
-import type { TicketStatus } from "./model";
+import { isOlderIssueSnapshot, type TicketStatus } from "./model";
 import { markTokenInvalid, recordTokenAccepted } from "./tokenStatus";
 
 export const COLL_DECISIONS = "decisions";
@@ -359,6 +359,12 @@ export type GithubRun =
       publishedText: string | null;
       /** Vrai si ce commentaire retrouvé diffère du texte reçu : il est gardé. */
       textKept: boolean;
+      /**
+       * `updated_at` de l'Issue après la décision : rendu par la fermeture, ou lu à la
+       * relecture si l'Issue était déjà fermée par un essai précédent. `null` s'il est
+       * illisible ou pour Valider, dont l'étiquette ne rend pas l'Issue.
+       */
+      issueUpdatedAt: string | null;
     }
   | { kind: "closed_elsewhere"; stepsDone: DecisionStep[] };
 
@@ -429,8 +435,9 @@ export async function runOnGithub(client: GithubClient, claimed: Claimed): Promi
       await client.addLabels(issue.number, [plan.label]);
       stepsDone.push("label");
     }
+    let issueUpdatedAt = claimed.action === "validate" ? null : issue.updatedAt;
     if (plan.close !== null) {
-      await client.closeIssue(issue.number, plan.close);
+      issueUpdatedAt = (await client.closeIssue(issue.number, plan.close)).updatedAt;
       stepsDone.push("close");
     }
     const commentCount = issue.comments + (plan.comment ? 1 : 0);
@@ -442,6 +449,7 @@ export async function runOnGithub(client: GithubClient, claimed: Claimed): Promi
       commentCount,
       publishedText,
       textKept,
+      issueUpdatedAt,
     };
   } catch (err) {
     throw new StepFailure(err, stepsDone, commentId, publishedText);
@@ -562,6 +570,16 @@ export async function decideTicket(
       const changed =
         ticket !== null &&
         (ticket.status !== status || (reply !== null && ticket.reply_text !== reply));
+      // Refuser et Clore : la date de l'Issue fermée devient `github_updated_at`. Un
+      // événement du webhook antérieur à la fermeture, livré en retard, ne rouvre plus le
+      // ticket (`isOlderIssueSnapshot` dans `applyIssue`). Une date stockée plus récente reste.
+      const issueDate =
+        run.issueUpdatedAt !== null &&
+        !Number.isNaN(Date.parse(run.issueUpdatedAt)) &&
+        ticket !== null &&
+        !isOlderIssueSnapshot(run.issueUpdatedAt, ticket.github_updated_at)
+          ? { github_updated_at: run.issueUpdatedAt }
+          : {};
       tx.update(refs.decision, {
         state: "applied",
         applied_at: now,
@@ -584,6 +602,7 @@ export async function decideTicket(
           // l'effacent.
           allowed_decisions: allowedDecisions(status, action === "validate"),
           validated_by_app_at: action === "validate" ? now : null,
+          ...issueDate,
           updated_at: now,
           ...(changed ? { status_changed_at: now } : {}),
           ...(reply !== null && changed ? { reply_text: reply, reply_at: now } : {}),
