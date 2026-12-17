@@ -185,6 +185,12 @@ service cloud.firestore {
               'brew_steps', 'ai_proposed', 'recipe', 'created_at', 'updated_at'];
     }
 
+    // Champs d'un document recipes/ : ceux de la copie figée, plus la description
+    // aromatique (`aroma_description`), que la copie figée d'un brassin ne garde pas.
+    function recipeDocumentFields() {
+      return recipeFields().concat(['aroma_description']);
+    }
+
     // Couple {value, unit} : absent, ou complet dans l'unité canonique de la grandeur.
     // Jamais une unité sans valeur. Valeur finie et bornée, comme optNumber : une
     // comparaison avec un texte est une erreur, et une erreur refuse l'écriture.
@@ -254,8 +260,9 @@ service cloud.firestore {
     // format_version : 1 seulement ; un ancien document plat n'a ni ce champ ni
     // `recipe`, et il est refusé. Budget : la création d'un brassin évalue cette
     // fonction dans isBrewCreateShape, à moins de 1 000 expressions au total (voir brews/).
-    function isRecipeContent(d) {
-      return d.keys().hasOnly(recipeFields())
+    // [fields] : recipeDocumentFields() pour recipes/, recipeFields() pour la copie figée.
+    function isRecipeContent(d, fields) {
+      return d.keys().hasOnly(fields)
         && d.format_version is int
         && d.format_version == 1
         && isBeerJsonRecipe(d.recipe)
@@ -276,14 +283,23 @@ service cloud.firestore {
         // pad(), plus grande recette et 100 marques de 200 caractères) : création de la
         // recette 6 pad10() (7 refusés) ; création du brassin qui la copie 0 pad10(), un
         // pad() passe et deux sont refusés, soit une marge nulle. Mesure automatique du
-        // 2026-12-06 (voir brews/) : 247 expressions pour la recette, 6 pour le brassin.
+        // 2026-12-06 (voir brews/) : 247 expressions pour la recette, 6 pour le brassin ;
+        // 235 et 5 depuis la v0.2.24 (description aromatique).
         && d.get('ai_proposed', []).size() <= 100;
     }
 
+    // Description aromatique (`aroma_description`), saisie par l'auteur : texte de 1 à
+    // 500 caractères (size() compte des unités UTF-16), absent quand il est vide ; un
+    // texte d'espaces seuls est refusé (trim()). Contrôlée ici seulement, jamais dans
+    // isRecipeContent : la création d'un brassin garde 5 expressions de marge (voir le
+    // budget de brews/), et la copie figée la refuse par sa liste de champs (recipeFields()).
     function isRecipeShape(d) {
-      return isRecipeContent(d)
+      return isRecipeContent(d, recipeDocumentFields())
         && d.keys().hasAll(['owner_uid', 'created_at', 'updated_at'])
-        && d.owner_uid is string;
+        && d.owner_uid is string
+        && (!('aroma_description' in d)
+            || (d.aroma_description is string && d.aroma_description.trim().size() >= 1
+                && d.aroma_description.size() <= 500));
     }
 
     match /recipes/{recipeId} {
@@ -508,7 +524,7 @@ service cloud.firestore {
         && d.equipment_snapshot.keys().hasOnly(equipmentFields())
         && snapshotOwnerNameOk(d.equipment_snapshot)
         && snapshotOwnerNameOk(d.recipe_snapshot)
-        && isRecipeContent(d.recipe_snapshot)
+        && isRecipeContent(d.recipe_snapshot, recipeFields())
         && optString(d, 'notes', 10000)
         && optString(d, 'imported_from', 200);
     }
@@ -565,7 +581,8 @@ service cloud.firestore {
     // sans effet précèdent la condition de la règle, est chargée dans l'émulateur, et le
     // test cherche le plus grand N accepté. Ce fichier n'est plus modifié pour mesurer.
     // Une règle « if true » accepte 999 expressions ajoutées ; une marge de 0, 1 ou 2 se
-    // lit 0. Marges en expressions, planchers du test : création de la plus grande
+    // lit 0. Marges en expressions mesurées le 2026-12-06 (planchers actuels de la
+    // recette et du brassin : voir le paragraphe v0.2.24 ci-dessous) : création de la plus grande
     // recette 247, sa réécriture 234 ; création du brassin qui la copie 6 (les mesures
     // précédentes notaient « marge nulle ») ; écriture du plus grand déroulé 595 ;
     // départ d'un brassin prévu (statut, brewed_at) 661 ; brassin du 22 novembre avec
@@ -575,6 +592,13 @@ service cloud.firestore {
     // 10 expressions au départ (671 avant) et 17 à un changement de date (682 avant),
     // rien quand ni planned_for ni brewed_at ne change. Une règle ajoutée qui fait
     // passer une marge sous son plancher fait échouer le test.
+    // Description aromatique (v0.2.24, mesure du 2026-12-17, même test) :
+    // isRecipeContent reçoit sa liste de champs, et isRecipeShape seule contrôle
+    // aroma_description. Planchers baissés pour ce champ (raison de la baisse) :
+    // création de la plus grande recette 235 (247), sa réécriture 222 (234) ; création du
+    // brassin qui la copie 5 (6), l'argument recipeFields() coûtant une expression.
+    // Nouvelles requêtes : création de la plus grande recette avec une description de
+    // 500 caractères 215, pose de cette description sur la plus grande recette 202.
     //
     // Événements (heures estimées de la v0.1.69, densité et instrument de la v0.1.72) :
     // mesure de la v0.1.72, notée avant isEventShape (match /events ci-dessous), qui

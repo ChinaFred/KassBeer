@@ -414,6 +414,12 @@ describe("brews — copie figée au format BeerJSON partiel", () => {
 //
 // Depuis le 2026-12-06, la marge se mesure par le test « marge mesurée » ci-dessous
 // (budget.mjs), en expressions, sans modifier firestore.rules : création du brassin 6.
+//
+// Description aromatique (v0.2.24, `aroma_description` contrôlée par `isRecipeShape` seule,
+// `isRecipeContent` qui reçoit sa liste de champs) : création de la plus grande recette 235
+// (247 avant), sa réécriture 222 (234), avec une description de 500 caractères 215, pose de
+// cette description 202 ; création du brassin 5 (6 avant) : l'argument `recipeFields()`
+// passé à `isRecipeContent` coûte une expression.
 describe("recipes et brews — budget des règles", () => {
   const g = (value) => ({ value, unit: "g" });
   const largest = (owner) =>
@@ -462,6 +468,31 @@ describe("recipes et brews — budget des règles", () => {
       db(state.env, "owner")
         .doc("recipes/budget")
         .set(fresh({ ...largest(uidOf("owner")), owner_name: nameOf("owner") })),
+    );
+  });
+
+  it("recette la plus grande permise, description aromatique de 500 caractères : autorisé", async () => {
+    await expectRule(
+      true,
+      db(state.env, "owner")
+        .doc("recipes/budget-arome")
+        .set(
+          fresh({
+            ...largest(uidOf("owner")),
+            owner_name: nameOf("owner"),
+            aroma_description: "a".repeat(500),
+          }),
+        ),
+    );
+  });
+
+  it("modification de la recette la plus grande permise, description de 500 caractères : autorisé", async () => {
+    const fs = db(state.env, "owner");
+    const ref = fs.doc("recipes/budget-arome-modif");
+    await ref.set(fresh({ ...largest(uidOf("owner")), owner_name: nameOf("owner") }));
+    await expectRule(
+      true,
+      ref.update({ aroma_description: "a".repeat(500), updated_at: serverTimestamp() }),
     );
   });
 
@@ -910,7 +941,7 @@ describe("recipes et brews — budget des règles", () => {
         "création de la plus grande recette",
         RECIPES,
         "create",
-        247,
+        235,
         async () =>
           owner()
             .doc(`recipes/marge-${unique++}`)
@@ -920,7 +951,7 @@ describe("recipes et brews — budget des règles", () => {
         "réécriture complète de la plus grande recette",
         RECIPES,
         "update",
-        234,
+        222,
         async () => {
           await seed(state.env, { "recipes/marge": largest(uidOf("owner")) });
           return owner()
@@ -933,10 +964,38 @@ describe("recipes et brews — budget des règles", () => {
         },
       ],
       [
+        "création de la plus grande recette, description aromatique de 500 caractères",
+        RECIPES,
+        "create",
+        215,
+        async () =>
+          owner()
+            .doc(`recipes/marge-${unique++}`)
+            .set(
+              fresh({
+                ...largest(uidOf("owner")),
+                owner_name: nameOf("owner"),
+                aroma_description: "a".repeat(500),
+              }),
+            ),
+      ],
+      [
+        "plus grande recette : description aromatique de 500 caractères posée",
+        RECIPES,
+        "update",
+        202,
+        async () => {
+          await seed(state.env, { "recipes/marge": largest(uidOf("owner")) });
+          return owner()
+            .doc("recipes/marge")
+            .update({ aroma_description: "a".repeat(500), ...stamp });
+        },
+      ],
+      [
         "création du brassin qui copie la plus grande recette, tous champs de création",
         BREWS,
         "create",
-        6,
+        5,
         async () =>
           owner()
             .doc(`brews/marge-${unique++}`)
