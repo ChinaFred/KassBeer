@@ -342,6 +342,34 @@ Risque accepté : une PR qui modifie un autre fichier du serveur (`launch.ts`, `
 peut retirer un contrôle et rester livrable par « Livrer » ; la liste L3 du prompt et la
 relecture de la PR par l'administrateur restent les protections.
 
+2026-12-06, après la revue d'ensemble du dépôt, sur demande de l'utilisateur : `ingest/**`,
+`exchange/bin/**` et `effacement-l1/**` sont sensibles pour la livraison seule. Ces scripts
+tournent sur le poste de l'administrateur avec ses identifiants Google et sa clé de l'API
+d'Anthropic : une PR de routine qui les modifie se fusionne à la main après relecture.
+`ingest/**` remplace dans la liste `ingest/package.json`, `ingest/package-lock.json` et
+`ingest/prettier.config.*`, qui restent interdits à la session de développement.
+
+2026-12-06, décision de l'utilisateur après la relecture de sécurité : une partie du code que ces
+scripts chargent hors de leur dossier est sensible aussi, pour la livraison seule :
+`exchange/lib/ingestion.dart`, `exchange/lib/src/ingestion/**`,
+`rules-tests/test/beerjson_partial.mjs` (importé par `ingest/lib/validation.mjs`) et
+`schemas/**` (lu par ce fichier). Un ticket qui touche l'ingestion ne se livre plus par
+« Livrer ». `exchange/donnees/**` reste hors liste, risque accepté : ce sont des données sans
+code, contrôlées par l'écrivain. Restent aussi hors liste, risque accepté par l'utilisateur le
+2026-12-06, des fichiers que les scripts Dart du poste chargent : dix fichiers de `exchange/lib/src/`
+(`bornes.dart`, `compte_rendu.dart`, `decodage_xml.dart`, `empreinte.dart`,
+`lecture_beerjson.dart`, `noms.dart`, `resolution_import.dart`, `schema.dart`, `texte.dart`,
+`unites.dart`), `exchange/lib/exchange.dart`, `exchange/lib/fiches.dart` et
+`exchange/lib/src/fiches/`, `brewing/lib/**`, et les deux `pubspec.yaml` d'`exchange/` et de
+`brewing/`. Ces scripts n'emploient pas les identifiants Google, mais ils tournent sous le compte
+de l'administrateur, où ces identifiants et la clé de l'API d'Anthropic sont lisibles. Les
+couvrir (`exchange/lib/**`, `brewing/lib/**`) sortirait de « Livrer » tout ticket de calcul ou
+d'échange de recettes. Le risque accepté : une session de routine détournée par le texte d'un
+ticket ajoute à l'un de ces fichiers un code qui lit ces identifiants, la PR passe « Livrer »
+sans relecture, et le code s'exécute au lancement suivant d'un script d'`exchange/bin/` sur le
+poste. Les protections restantes sont le prompt de la routine, qui traite le ticket en donnée,
+et la lecture de la PR par l'administrateur avant « Livrer ».
+
 ### Prompts
 
 Les deux prompts de Kass'Dalle sont repris dans `exigences-techniques.md` avec ces

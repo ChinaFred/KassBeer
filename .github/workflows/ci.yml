@@ -4,8 +4,8 @@ name: CI
 # request et chaque push de branche. Une PR dont la CI n'est pas verte ne se
 # fusionne pas, et deploy.yml ne part qu'après une CI verte sur un push de main.
 #
-# Cinq jobs : Version, « Flutter et brewing » (app, brewing/ et exchange/), Règles (émulateur), Functions (lint,
-# build, tests, manifeste des fonctions), Android (compilation de l'APK quand le diff
+# Six jobs : Version, « Flutter et brewing » (app, brewing/ et exchange/), Règles (émulateur), Functions (lint,
+# build, tests, manifeste des fonctions), Ingestion (format et tests d'ingest/ sous l'émulateur), Android (compilation de l'APK quand le diff
 # touche app/pubspec.yaml, app/pubspec.lock ou app/android/). Pas de job « déjà testé
 # en PR » : le push de fusion rejoue tout.
 #
@@ -218,6 +218,53 @@ jobs:
 
       - name: Tests de firestore.rules et storage.rules
         # Projet fictif demo-kassbeer : aucun contact avec la production (P4).
+        run: npm test
+
+  ingest:
+    name: Ingestion — format, tests
+    # Écrivain de l'ingestion et générateurs de textes (ADR-005, ADR-013, ADR-019), lancés
+    # sur le poste de l'administrateur avec ses identifiants de production. Aucun secret,
+    # aucun accès à Google Cloud ni à l'API d'Anthropic : les tests tournent sous
+    # l'émulateur Firestore, projet fictif demo-kassbeer.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ingest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            ingest/package-lock.json
+            rules-tests/package-lock.json
+
+        # L'émulateur Firestore tourne sur la JVM ; firebase-tools 15 exige Java 21.
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-ingest-${{ hashFiles('ingest/package-lock.json') }}
+
+        # ingest/lib/validation.mjs lit le schéma partiel et ajv dans rules-tests/.
+      - name: Dépendances de rules-tests (schéma partiel)
+        working-directory: rules-tests
+        run: npm ci --no-audit --no-fund
+
+      - name: Dépendances
+        run: npm ci --no-audit --no-fund
+
+      - name: Format
+        run: npm run format:check
+
+      - name: Tests
         run: npm test
 
   functions:

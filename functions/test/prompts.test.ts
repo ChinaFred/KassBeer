@@ -134,6 +134,46 @@ describe("prompts des routines (P40)", () => {
     assert.ok(!SENSITIVE_DELIVERY_PATTERNS.includes(".claude/**"), "racine seule remplacée");
   });
 
+  it("livraison : scripts du poste de l'admin sensibles pour la livraison seule", () => {
+    const dev = PROMPTS.developpement;
+    const point5 = dev.slice(dev.indexOf("\n5. "), dev.indexOf("\n6. "));
+    const allowed = point5.slice(point5.indexOf("reste permise"));
+    for (const dir of [
+      "ingest/**",
+      "exchange/bin/**",
+      "exchange/lib/ingestion.dart",
+      "exchange/lib/src/ingestion/**",
+      "effacement-l1/**",
+      "rules-tests/test/beerjson_partial.mjs",
+      "schemas/**",
+    ]) {
+      assert.ok(SENSITIVE_DELIVERY_PATTERNS.includes(dir), `serveur : ${dir}`);
+      assert.ok(l3Patterns(dev).includes(dir), `L3 : ${dir}`);
+      assert.ok(allowed.includes(dir), `point 5, permis au développement : ${dir}`);
+    }
+    for (const path of [
+      "ingest/lib/ecriture.mjs",
+      "exchange/bin/preparer_referentiels.dart",
+      "effacement-l1/effacer.mjs",
+      "exchange/lib/src/ingestion/fusions.dart",
+      "rules-tests/test/beerjson_partial.mjs",
+      "schemas/beerjson-4370892d44/recipe.json",
+    ]) {
+      assert.equal(isSensitiveDeliveryPath(path), true, path);
+    }
+    // Les trois fichiers d'ingest/ que le hook et `npm ci` exécutent restent interdits à la
+    // session de développement (P40) ; pour la livraison, `ingest/**` les couvre.
+    const forbidden = point5.slice(0, point5.indexOf("reste permise"));
+    for (const path of [
+      "ingest/package.json",
+      "ingest/package-lock.json",
+      "ingest/prettier.config.*",
+    ]) {
+      assert.ok(forbidden.includes(path), `point 5, interdit : ${path}`);
+      assert.equal(isSensitiveDeliveryPath(path.replace("*", "mjs")), true, path);
+    }
+  });
+
   it("livraison : aiguillage et interdits L0 à L11 gardés", () => {
     const dev = PROMPTS.developpement;
     const part = dev.slice(dev.indexOf("Livraison (texte « livraison #N »)"));

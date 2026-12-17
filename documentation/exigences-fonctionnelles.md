@@ -1629,7 +1629,7 @@ unique), puis les actions. Bouton flottant « Nouvelle recette » sur téléphon
 origines au-delà. « Importer » ouvre Recettes › Importer : après les origines sur téléphone,
 après « Nouvelle recette » au-delà.
 
-- Ligne d'une recette (v0.2.19) : à gauche, un disque de 40 px à la teinte de la couleur
+- Ligne d'une recette (v0.2.24) : à gauche, un disque de 40 px à la teinte de la couleur
   calculée, bordé ; sans couleur calculable, l'icône du livre ; recette illisible, le repère
   d'erreur. Le nom tient sur deux lignes au plus. Dessous : « style · degré · couleur »
   (« Tripel · 8,5 % vol · 12 EBC ») ; un terme absent sort de la ligne, aucune valeur n'est

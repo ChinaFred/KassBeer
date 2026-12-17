@@ -28,6 +28,7 @@ import {
 import { GithubError, type GithubClient } from "./github";
 import {
   closingCommitFromEvents,
+  isOlderIssueSnapshot,
   isPublishedStatus,
   isStaleIssueSnapshot,
   lastReply,
@@ -75,7 +76,13 @@ async function findDelivery(client: GithubClient, issueNumber: number): Promise<
  * changé depuis la dernière lecture, ou toujours avec `forceComments` (commentaire modifié
  * ou supprimé, qui ne change pas `updated_at` de l'Issue) : réponse « Réponse : » et
  * analyses en une lecture. Un état antérieur au dernier retour à « Reçu » d'une réponse de
- * l'admin (`answer_reset_at`) ne change pas le statut. Lève en cas d'échec : les analyses
+ * l'admin (`answer_reset_at`) ne change pas le statut. Un état strictement antérieur à
+ * `github_updated_at` stocké (événement du webhook rejoué ou livré en retard, liste de la passe
+ * horaire lue avant une écriture plus récente) non plus : ni le statut, ni les décisions
+ * permises, ni la PR de livraison, ni `github_updated_at`, ni `github_checked_at` ne changent ;
+ * un état de même date s'applique. Les commentaires sont lus sur GitHub, pas dans la charge de
+ * l'événement : un événement périmé relève quand même les analyses, les comptes rendus et la
+ * réponse. Lève en cas d'échec : les analyses
  * sont écrites avant le ticket, et un échec laisse `github_updated_at` inchangé pour que la
  * passe suivante relise.
  */
@@ -90,10 +97,9 @@ export async function applyIssue(
   const current = data.status;
   if (!isPublishedStatus(current)) return;
   const resetAt = data.answer_reset_at;
-  const stale = isStaleIssueSnapshot(
-    issue.updatedAt,
-    resetAt instanceof Timestamp ? resetAt.toMillis() : null,
-  );
+  const stale =
+    isOlderIssueSnapshot(issue.updatedAt, data.github_updated_at) ||
+    isStaleIssueSnapshot(issue.updatedAt, resetAt instanceof Timestamp ? resetAt.toMillis() : null);
   const next = stale ? current : nextStatus(current, statusFromIssue(issue));
   const now = Timestamp.now();
   const update: Record<string, unknown> = {
@@ -150,7 +156,8 @@ export async function applyIssue(
   // Le statut est recalculé sur le ticket relu en transaction : une réponse de l'admin
   // (`answer_reset_at`) ou une décision écrite pendant la lecture de GitHub n'est pas
   // écrasée. Si le statut relu diffère de celui de la lecture, les champs de livraison
-  // attendent la passe suivante.
+  // attendent la passe suivante. L'ancienneté de l'état se juge aussi sur le ticket relu : un
+  // état plus récent écrit entre-temps n'est pas remplacé.
   const { db } = await firestore();
   const written = await db.runTransaction(async (tx) => {
     const fresh = await tx.get(doc.ref);
@@ -159,15 +166,24 @@ export async function applyIssue(
     const freshCurrent = f.status;
     if (!isPublishedStatus(freshCurrent)) return null;
     const freshReset = f.answer_reset_at;
-    const freshStale = isStaleIssueSnapshot(
-      issue.updatedAt,
-      freshReset instanceof Timestamp ? freshReset.toMillis() : null,
-    );
+    const freshOlder = isOlderIssueSnapshot(issue.updatedAt, f.github_updated_at);
+    const freshStale =
+      freshOlder ||
+      isStaleIssueSnapshot(
+        issue.updatedAt,
+        freshReset instanceof Timestamp ? freshReset.toMillis() : null,
+      );
     const freshNext = freshStale ? freshCurrent : nextStatus(freshCurrent, statusFromIssue(issue));
     const out: Record<string, unknown> = { ...update };
     delete out.status;
     delete out.allowed_decisions;
     delete out.validated_by_app_at;
+    if (freshOlder) {
+      // L'état lu n'est pas le dernier : la date stockée reste, et la passe horaire garde son
+      // ordre de relecture.
+      delete out.github_updated_at;
+      delete out.github_checked_at;
+    }
     if (freshCurrent !== current || freshNext !== next) {
       for (const k of Object.keys(out)) if (k.startsWith("delivered_")) delete out[k];
       if (out.status_changed_at !== undefined && out.reply_text === undefined) {

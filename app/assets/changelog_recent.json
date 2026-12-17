@@ -1,8 +1,8 @@
 {
   "versions": [
     {
-      "version": "0.2.19",
-      "date": "2026-11-24",
+      "version": "0.2.24",
+      "date": "2026-12-17",
       "summaries": [
         "La liste des recettes montre couleur, degré et arômes, et se filtre par style, degré, couleur ou arômes."
       ],
@@ -10,6 +10,16 @@
         "Chaque recette de la liste porte un disque à la teinte de sa couleur calculée, son style, son degré et sa couleur, puis les deux premières lignes de sa description aromatique. Sans équipement ou sans rendement, le degré n'apparaît pas ; une recette que le calcul refuse porte « Calcul impossible ». Sur grand écran, le degré et la couleur passent à droite.",
         "Une nouvelle origine « Autres » montre les recettes des autres brasseurs, à côté de « Toutes » et « Les miennes ». L'icône de filtre du champ de recherche ouvre « Filtrer les recettes » : styles, degré d'alcool et couleur par curseurs bornés aux valeurs des recettes, et mots de la description. Les filtres actifs s'affichent en puces que l'on retire une à une, et restent en place pendant la session.",
         "L'auteur d'une recette peut écrire sa description aromatique (500 caractères) dans l'éditeur, section Notes. Elle s'affiche sur la fiche quand elle existe et suit la recette quand on la duplique. Un brassin ne la garde pas."
+      ]
+    },
+    {
+      "version": "0.2.20",
+      "date": "2026-12-06",
+      "summaries": [
+        "L'assistant garde le jour d'ajout d'un houblon à cru quand il change sa quantité."
+      ],
+      "paragraphs": [
+        "Dans l'éditeur de recette, une proposition de l'assistant qui modifiait un houblon à cru effaçait son jour d'ajout. Le jour est maintenant gardé tant que le houblon reste à cru. Il est retiré si la proposition déplace le houblon vers l'ébullition ou le whirlpool."
       ]
     },
     {
@@ -50,16 +60,6 @@
       ],
       "paragraphs": [
         "Dans la Bibliothèque, l'origine des houblons et des malts s'affiche en français : « États-Unis », « Royaume-Uni », « République tchèque »… La recette qui nomme le houblon « Hallertau Hersbrucker » retrouve maintenant sa fiche et sa description. Ces changements s'affichent une fois le référentiel réécrit par l'administrateur."
-      ]
-    },
-    {
-      "version": "0.2.6",
-      "date": "2026-11-22",
-      "summaries": [
-        "Dans une recette, un houblon ou un divers connu de la Bibliothèque ouvre sa fiche d'un appui."
-      ],
-      "paragraphs": [
-        "Sur la fiche d'une recette, la recette d'un brassin et une recette publique, un houblon ou un divers que la Bibliothèque connaît porte maintenant un chevron : un appui ouvre sa fiche, avec ses arômes ou sa description. La flèche du haut ou le retour du téléphone ramène à la recette. Un ingrédient que la Bibliothèque ne reconnaît pas reste affiché comme avant."
       ]
     }
   ]
