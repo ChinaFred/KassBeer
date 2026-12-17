@@ -4,6 +4,16 @@ Une entrée par version, la plus récente en tête, sous la date du jour. Titre
 `### vX.Y.Z — fonctionnel` (ce que voit l'utilisateur) ou `— technique` (architecture,
 données, outillage), ou les deux.
 
+## 2026-12-17
+
+### v0.2.24 — technique
+
+Tickets : `refuseTicket` et `closeTicket` écrivent `github_updated_at` avec la date de
+l'Issue fermée, rendue par la fermeture (`closeIssue`). Avant, la date restait celle de la
+dernière relecture. Un événement `issue_comment` antérieur à la fermeture, livré en retard par
+le webhook, faisait alors repasser un ticket refusé ou clos à son statut ouvert. Une date
+stockée plus récente est gardée. Valider ne change pas cette date.
+
 ## 2026-12-06
 
 ### v0.2.23 — technique

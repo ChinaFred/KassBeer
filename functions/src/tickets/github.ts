@@ -271,7 +271,11 @@ export interface GithubClient {
   createComment(issueNumber: number, body: string): Promise<{ id: number | null }>;
   addLabels(issueNumber: number, labels: string[]): Promise<void>;
   removeLabel(issueNumber: number, label: string): Promise<"removed" | "absent">;
-  closeIssue(issueNumber: number, stateReason: "completed" | "not_planned"): Promise<void>;
+  /** Ferme l'Issue ; rend `updated_at` de l'Issue fermée, `null` s'il est illisible. */
+  closeIssue(
+    issueNumber: number,
+    stateReason: "completed" | "not_planned",
+  ): Promise<{ updatedAt: string | null }>;
   /** PR ouvertes du dépôt, `MAX_PAGES` pages de 100 ; `complete` faux si tronquée (P45). */
   listOpenPullRequests(): Promise<{ prs: PullRequestView[]; complete: boolean }>;
   getPullRequest(prNumber: number): Promise<PullRequestView>;
@@ -538,9 +542,12 @@ export function githubClient(token: string, fetchImpl: FetchLike = fetch): Githu
     },
 
     async closeIssue(issueNumber, stateReason) {
-      await request<unknown>("PATCH", `${REPO_PATH}/issues/${issueNumber}`, {
-        body: { state: "closed", state_reason: stateReason },
-      });
+      const closed = await request<{ updated_at?: unknown } | null>(
+        "PATCH",
+        `${REPO_PATH}/issues/${issueNumber}`,
+        { body: { state: "closed", state_reason: stateReason } },
+      );
+      return { updatedAt: str(closed?.updated_at) };
     },
 
     async listOpenPullRequests() {

@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 
-import { Timestamp } from "firebase-admin/firestore";
+import { Timestamp, type DocumentSnapshot } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
 
 import * as firestoreModule from "../src/firestore";
@@ -13,14 +13,21 @@ import {
   DECISION_TEXT_RAW_MAX_CHARS,
   REJECT_ISSUE_CLOSED,
   allowedDecisions,
+  decisionCommentBody,
 } from "../src/tickets/decisionModel";
 import { handleDecisionCall, handleRetrySendCall } from "../src/tickets/decisionCalls";
-import type { FetchLike } from "../src/tickets/github";
+import { githubClient, type FetchLike } from "../src/tickets/github";
+import { applyIssue } from "../src/tickets/issueState";
+import type { IssueView } from "../src/tickets/model";
 import { FakeDb } from "./fakeFirestore";
 
 const OWNER = 16348852;
 const TOKEN = "github_pat_11AAAAAAAAAAAAAAAAAAAA_secretsecretsecretsecret";
 const UPDATED = "2026-11-14T09:00:00Z";
+/** Commentaire de la décision publié : `updated_at` de l'Issue encore ouverte. */
+const COMMENTED = "2026-11-14T09:00:30Z";
+/** `updated_at` rendu par la fermeture de l'Issue (PATCH). */
+const CLOSED_AT = "2026-11-14T09:00:31Z";
 const TEXT = "Hors du périmètre de l'application, texte témoin T7.";
 
 let db: FakeDb;
@@ -66,6 +73,8 @@ interface Scene {
   comments?: Array<{ id: number; user: { id: number }; body: string }>;
   /** Statut rendu par la fermeture de l'Issue (PATCH). */
   closeStatus?: number;
+  /** Corps rendu par la fermeture réussie (défaut : `updated_at` à `CLOSED_AT`). */
+  closeBody?: Record<string, unknown>;
   /** Statut rendu par la création de l'Issue (publication). */
   createIssueStatus?: number;
   /** Statut rendu par tout appel (jeton refusé : 401). */
@@ -114,7 +123,7 @@ function fakeGithub(scene: Scene = {}): { fetch: FetchLike; calls: string[] } {
     }
     if (method === "POST" && path.endsWith("/issues/12/labels")) return json(200, []);
     if (method === "PATCH" && path.endsWith("/issues/12")) {
-      return json(scene.closeStatus ?? 200, {});
+      return json(scene.closeStatus ?? 200, scene.closeBody ?? { updated_at: CLOSED_AT });
     }
     // Liste des Issues lue avant une republication (`findIssueByReference`) : aucune.
     if (method === "GET" && path.endsWith("/issues")) return json(200, []);
@@ -602,5 +611,96 @@ describe("callables de décision : file des livraisons (amendement du 2026-11-22
     await decide("validate", { ticketId: "t-1" }, fakeGithub({ labels: ["source:app"] }));
     assert.equal((db.read("ticket_status/launches")?.delivery_queue as unknown[]).length, 1);
     assert.equal(db.read("tickets/t-1/admin/delivery"), undefined);
+  });
+});
+
+describe("callables de décision : date de l'Issue fermée (github_updated_at)", () => {
+  /** État de l'Issue porté par un événement `issue_comment` du commentaire de la décision. */
+  const lateView: IssueView = {
+    number: 12,
+    state: "open",
+    stateReason: null,
+    labels: ["source:app", "statut:analysé"],
+    isPullRequest: false,
+    updatedAt: COMMENTED,
+    comments: 1,
+  };
+
+  async function replayLateEvent(gh: { fetch: FetchLike }): Promise<void> {
+    const snap = (await db.collection("tickets").doc("t-1").get()) as unknown as DocumentSnapshot;
+    await applyIssue(githubClient(TOKEN, gh.fetch), snap, lateView, { forceComments: true });
+  }
+
+  for (const [action, status] of [
+    ["refuse", "refused"],
+    ["close", "closed"],
+  ] as const) {
+    it(`${action} : github_updated_at = date de fermeture ; événement antérieur livré en retard sans effet sur le statut`, async () => {
+      seedTicket({ status: "analyzed", allowed_decisions: allowedDecisions("analyzed") });
+      const gh = fakeGithub({ labels: ["source:app", "statut:analysé"] });
+      await decide(action, { ticketId: "t-1", text: TEXT }, gh);
+      assert.equal(ticket().github_updated_at, CLOSED_AT);
+      await replayLateEvent(gh);
+      const t = ticket();
+      assert.equal(t.status, status);
+      assert.deepEqual(t.allowed_decisions, allowedDecisions(status));
+      assert.equal(t.github_updated_at, CLOSED_AT);
+      assert.equal(t.reply_text, TEXT);
+    });
+  }
+
+  it("Issue déjà fermée par un essai précédent : date lue à la relecture", async () => {
+    seedTicket({ status: "analyzed", allowed_decisions: allowedDecisions("analyzed") });
+    const gh = fakeGithub({ state: "closed", stateReason: "not_planned" });
+    db.seed("tickets/t-1/decisions/d-1", {
+      action: "refuse",
+      state: "failed",
+      text: TEXT,
+      steps_done: ["comment", "close"],
+      comment_id: 900,
+      requested_at: Timestamp.fromMillis(Date.now() - 60_000),
+    });
+    // Commentaire de l'essai précédent, retrouvé par sa ligne « Décision d-1 ».
+    await githubClient(TOKEN, gh.fetch).createComment(12, decisionCommentBody(TEXT, "d-1"));
+    const out = await decide("refuse", { ticketId: "t-1", text: TEXT }, gh);
+    assert.equal(out.changed, true);
+    assert.equal(count(gh.calls, "PATCH"), 0);
+    // L'Issue relue porte `updated_at` à `UPDATED` dans le GitHub simulé.
+    assert.equal(ticket().github_updated_at, UPDATED);
+  });
+
+  it("date stockée plus récente que la fermeture : gardée", async () => {
+    const later = "2026-11-14T09:05:00Z";
+    seedTicket({
+      status: "analyzed",
+      allowed_decisions: allowedDecisions("analyzed"),
+      github_updated_at: later,
+    });
+    await decide("refuse", { ticketId: "t-1", text: TEXT }, fakeGithub());
+    assert.equal(ticket().github_updated_at, later);
+  });
+
+  it("fermeture sans updated_at lisible : date stockée inchangée", async () => {
+    seedTicket({ status: "analyzed", allowed_decisions: allowedDecisions("analyzed") });
+    await decide("close", { ticketId: "t-1", text: TEXT }, fakeGithub({ closeBody: {} }));
+    assert.equal(ticket().status, "closed");
+    assert.equal(ticket().github_updated_at, UPDATED);
+  });
+
+  it("fermeture avec updated_at hors forme : date stockée inchangée", async () => {
+    seedTicket({ status: "analyzed", allowed_decisions: allowedDecisions("analyzed") });
+    await decide(
+      "close",
+      { ticketId: "t-1", text: TEXT },
+      fakeGithub({ closeBody: { updated_at: "x" } }),
+    );
+    assert.equal(ticket().status, "closed");
+    assert.equal(ticket().github_updated_at, UPDATED);
+  });
+
+  it("validate : github_updated_at inchangé", async () => {
+    seedTicket({ status: "analyzed", allowed_decisions: allowedDecisions("analyzed") });
+    await decide("validate", { ticketId: "t-1" }, fakeGithub());
+    assert.equal(ticket().github_updated_at, UPDATED);
   });
 });
